@@ -1,261 +1,196 @@
-import React, { useState, memo } from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import React, { memo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Plus, Minus } from './icons';
 
 import useCartStore from '../store/cartStore';
 import ProductDetailsModal from './ProductDetailsModal';
-import { spring, tap, gridItem } from '../lib/motion';
-import { cx } from './ui';
+import ProductPhoto from './ProductPhoto';
+import { flyToCart } from '../lib/flyToCart';
+import { EASE } from '../lib/motion';
+import { cx, Skeleton } from './ui';
 
-/**
- * The product card from the Figma source (node 1:59 and its siblings).
- *
- * Geometry is the design's, converted from absolute positioning to flow:
- * 173 x 248 at radius 18, a 1px `#E2E2E2` hairline and no fill, 15px of inset,
- * the photo floating on white rather than in a tinted tile, then name (16px
- * bold), unit (14px muted), and a baseline row of price against a 46px green
- * add button.
- *
- * Height is fixed so a two-word name and a four-word one still line their
- * prices up across a row.
- */
+export const PRODUCT_GRID =
+  'grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-5 sm:gap-y-9 lg:grid-cols-5';
 
-const CATEGORY_EMOJI = {
-  daal: '🥘',
-  rice: '🍚',
-  flour: '🌾',
-  spices: '🌶️',
-  snacks: '🍿',
-  grocery: '🛍️',
-};
-
-/**
- * Price as ₹132·⁵⁰ — rupees large, paise raised and small.
- *
- * Prices are whole rupees almost everywhere here, so the paise part usually
- * renders as nothing at all and the number reads clean.
- */
-const Price = ({ paise, className }) => {
-  const rupees = Math.floor(paise / 100);
+/** Whole rupees almost everywhere here, so paise only show when there are any. */
+export const Price = ({ paise, className }) => {
   const paisePart = paise % 100;
 
   return (
     <span className={cx('font-bold text-ink tabular leading-none', className)}>
-      ₹{rupees}
+      ₹{Math.floor(paise / 100)}
       {paisePart > 0 && (
-        <sup className="text-[0.65em] font-bold ml-px">
-          {String(paisePart).padStart(2, '0')}
-        </sup>
+        <sup className="text-[0.65em] font-bold ml-px">{String(paisePart).padStart(2, '0')}</sup>
       )}
     </span>
   );
 };
 
 /**
- * The add control.
- *
- * At rest it is the design's 46px rounded-square (radius 17) in brand green.
- * Once the item is in the cart the same shape stretches into a − 1 + stepper;
- * `layout` on the shared container makes that one continuous shape change
- * rather than one element swapping for another.
- *
- * `compact` drops it to 38px for the three-across Popular Picks row, where the
- * full size leaves no room for a price beside it on a 320px phone. Nothing
- * else changes -- same behaviour, same motion.
+ * A round plus that opens leftwards into − 1 + once the item is in the cart.
+ * The plus never moves, so a second tap in the same spot adds another.
  */
-const AddControl = ({ product, variant, disabled, compact = false }) => {
+const AddControl = ({ product, variant, photo }) => {
   const addItem = useCartStore((state) => state.addItem);
   const updateQuantity = useCartStore((state) => state.updateQuantity);
-  const quantity = useCartStore((state) =>
-    state.items.find(
-      (item) => item.productId === product._id && item.variantId === variant?._id
-    )?.quantity ?? 0
+  const quantity = useCartStore(
+    (state) =>
+      state.items.find(
+        (item) => item.productId === product._id && item.variantId === variant._id
+      )?.quantity ?? 0
   );
+  const inCart = quantity > 0;
 
-  const reduced = useReducedMotion();
-  const layoutTransition = reduced ? { duration: 0 } : spring.layout;
-
-  const stop = (event) => {
+  // The whole card opens the details, so taps here must not reach it.
+  const act = (run) => (event) => {
     event.stopPropagation();
-    event.preventDefault();
+    run();
   };
 
-  if (disabled) {
-    return (
-      <div
-        className={cx(
-          'rounded-[17px] bg-surface-sunken flex items-center justify-center text-ink-faint shrink-0',
-          compact ? 'w-[38px] h-[38px]' : 'w-[46px] h-[46px]'
-        )}
-      >
-        <Plus className={compact ? 'w-4 h-4' : 'w-5 h-5'} />
-      </div>
-    );
-  }
-
   return (
-    <motion.div
-      layout
-      transition={layoutTransition}
-      className={cx(
-        'rounded-[17px] bg-brand-600 flex items-center justify-center overflow-hidden shrink-0',
-        compact ? 'h-[38px]' : 'h-[46px]'
-      )}
+    <div
+      onClick={(event) => event.stopPropagation()}
+      className="relative h-11 flex items-center justify-end text-white"
     >
-      <AnimatePresence mode="popLayout" initial={false}>
-        {quantity === 0 ? (
-          <motion.button
-            key="add"
-            layout
-            initial={{ opacity: 0, scale: 0.7 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.7 }}
-            transition={layoutTransition}
-            whileTap={tap}
-            onClick={(event) => {
-              stop(event);
-              addItem(product, variant, 1);
-            }}
-            aria-label={`Add ${product.name} to cart`}
-            className={cx(
-              'h-full flex items-center justify-center text-white',
-              compact ? 'w-[38px]' : 'w-[46px]'
-            )}
-          >
-            <Plus className={compact ? 'w-4 h-4' : 'w-5 h-5'} />
-          </motion.button>
-        ) : (
+      <AnimatePresence initial={false}>
+        {inCart && (
           <motion.div
-            key="stepper"
-            layout
-            initial={{ opacity: 0, scale: 0.85 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.85 }}
-            transition={layoutTransition}
-            className="h-full flex items-center gap-0.5 px-1.5 text-white"
+            initial={{ clipPath: 'inset(0 0 0 70% round 22px)', opacity: 0 }}
+            animate={{ clipPath: 'inset(0 0 0 0% round 22px)', opacity: 1 }}
+            exit={{ clipPath: 'inset(0 0 0 70% round 22px)', opacity: 0 }}
+            transition={{ duration: 0.22, ease: EASE }}
+            className="absolute right-0 inset-y-0 w-[116px] rounded-full bg-brand-600 flex items-center"
           >
-            <motion.button
-              whileTap={tap}
-              onClick={(event) => {
-                stop(event);
-                updateQuantity(product._id, variant._id, quantity - 1);
-              }}
-              aria-label="Reduce quantity"
-              className="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center"
+            <button
+              type="button"
+              onClick={act(() => updateQuantity(product._id, variant._id, quantity - 1))}
+              aria-label={`Remove one ${product.name}`}
+              className="press w-11 h-11 flex items-center justify-center"
             >
-              <Minus className="w-3.5 h-3.5" />
-            </motion.button>
-
-            <motion.span
-              key={quantity}
-              initial={{ y: -8, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              transition={spring.snappy}
-              className="min-w-[20px] text-center text-sm font-bold tabular"
-            >
+              <Minus className="w-4 h-4" />
+            </button>
+            <span className="flex-1 text-center text-[16px] font-semibold tabular" aria-live="polite">
               {quantity}
-            </motion.span>
-
-            <motion.button
-              whileTap={tap}
-              onClick={(event) => {
-                stop(event);
-                updateQuantity(product._id, variant._id, quantity + 1);
-              }}
-              aria-label="Increase quantity"
-              className="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center"
-            >
-              <Plus className="w-3.5 h-3.5" />
-            </motion.button>
+            </span>
+            <span className="w-11" />
           </motion.div>
         )}
       </AnimatePresence>
-    </motion.div>
+      <button
+        type="button"
+        onClick={act(() => {
+          if (inCart) updateQuantity(product._id, variant._id, quantity + 1);
+          else addItem(product, variant, 1);
+          flyToCart(photo.current);
+        })}
+        aria-label={inCart ? `Add one more ${product.name}` : `Add ${product.name} to cart`}
+        className="press relative w-11 h-11 rounded-full bg-brand-600 flex items-center justify-center"
+      >
+        <Plus className="w-5 h-5" />
+      </button>
+    </div>
   );
 };
 
-const ProductCard = memo(({ product }) => {
-  const [sheetOpen, setSheetOpen] = useState(false);
+export const ProductCardSkeleton = () => (
+  <div>
+    <Skeleton className="aspect-square rounded-tile" />
+    <Skeleton className="h-5 w-2/3 mt-3 rounded-md" />
+    <Skeleton className="h-4 w-1/2 mt-2 rounded-md" />
+  </div>
+);
+
+/**
+ * A product: its bowl on a tile the colour of the food.
+ *
+ * `wide` is the lead card of a department. It takes the whole row and says why
+ * it is there.
+ */
+const ProductCard = memo(({ product, wide = false, note }) => {
+  const [origin, setOrigin] = useState(null);
+  const photo = useRef(null);
 
   // The API already strips variants the shop marked out of stock.
   const variants = product.variants ?? [];
   const variant = variants[variants.length - 1] ?? null;
-  const canBuy = Boolean(variant);
 
-  // A badge only where the shop entered a real list price. The old storefront
-  // computed one as price / 0.8 and showed "20% off" on every single product.
+  // A badge only where the shop entered a real list price.
   const hasDiscount = variant?.mrp != null && variant.mrp > variant.price;
-  const discountPercent = hasDiscount
-    ? Math.round(((variant.mrp - variant.price) / variant.mrp) * 100)
-    : 0;
+
+  const price = variant ? (
+    <p className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5">
+      <Price paise={variant.price} className={wide ? 'text-[26px]' : 'text-[19px]'} />
+      <span className="text-[14px] text-ink-muted">{variant.label}</span>
+      {hasDiscount && (
+        <span className="text-[13px] text-ink-muted line-through tabular">
+          ₹{Math.round(variant.mrp / 100)}
+        </span>
+      )}
+    </p>
+  ) : (
+    <p className="mt-1.5 text-[14px] text-ink-muted">Out of stock</p>
+  );
+
+  const name = (
+    <>
+      <h3
+        className={cx(
+          'font-semibold tracking-normal line-clamp-2',
+          wide ? 'text-[20px] leading-[23px] sm:text-[24px] sm:leading-[28px]' : 'text-[16px] leading-[20px]'
+        )}
+      >
+        {product.name}
+      </h3>
+      {product.nameHindi && (
+        <p lang="hi" className="text-[14px] leading-[21px] text-ink-muted line-clamp-1">
+          {product.nameHindi}
+        </p>
+      )}
+    </>
+  );
+
+  const add = variant && <AddControl product={product} variant={variant} photo={photo} />;
 
   return (
     <>
-      <motion.article
-        variants={gridItem}
-        whileTap={{ scale: 0.985 }}
-        onClick={() => setSheetOpen(true)}
-        className={cx(
-          'flex flex-col h-[248px] p-[15px] bg-surface-raised border border-line rounded-card cursor-pointer',
-          !canBuy && 'opacity-45'
-        )}
+      <article
+        onClick={() => setOrigin(photo.current?.getBoundingClientRect() ?? {})}
+        className={cx('group min-w-0 cursor-pointer', wide && 'col-span-2', !variant && 'opacity-50')}
       >
-        {/*
-          The photo floats on the card. The design has cut-outs on transparent
-          backgrounds; the shop's photos are bowls on near-white, so `contain`
-          keeps them from being cropped into a different composition.
-        */}
-        <div className="relative h-[100px] rounded-xl overflow-hidden flex items-center justify-center">
-          {product.images?.[0] ? (
-            <img
-              src={product.images[0]}
-              alt={product.name}
-              loading="lazy"
-              className="max-h-full max-w-full object-contain"
-            />
-          ) : (
-            <div className="text-4xl opacity-25">
-              {CATEGORY_EMOJI[product.category?.slug] ?? '🛒'}
+        <div className="relative">
+          <ProductPhoto
+            ref={photo}
+            src={product.images?.[0]}
+            className={cx('rounded-tile', wide && '!aspect-[2/1]')}
+            bowlClassName={cx('bowl-lift', wide && 'ml-auto !w-[54%]')}
+          />
+          {wide && (
+            <div className="absolute inset-y-0 left-0 w-[46%] pl-4 sm:pl-6 flex flex-col justify-center">
+              {note && <p className="mb-1.5 text-[14px] leading-[18px] text-ink-muted">{note}</p>}
+              {name}
+              {price}
             </div>
           )}
-
-          {hasDiscount && (
-            <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded-full bg-coral text-white text-[10px] font-bold">
-              {discountPercent}% off
+          {hasDiscount && !wide && (
+            <span className="absolute top-3 left-3 px-2 py-1 rounded-lg bg-ink text-surface text-[12px] leading-none font-semibold">
+              {Math.round(((variant.mrp - variant.price) / variant.mrp) * 100)}% off
             </span>
           )}
+          <div className="absolute right-2 bottom-2">{add}</div>
         </div>
-
-        <h3 className="mt-3 text-[16px] font-bold leading-[18px] tracking-[0.1px] text-ink line-clamp-2 min-h-[36px]">
-          {product.name}
-        </h3>
-
-        <p className="mt-1.5 text-[14px] leading-[18px] text-ink-muted line-clamp-1">
-          {variant?.label ?? product.nameHindi ?? product.category?.name ?? '—'}
-        </p>
-
-        <div className="mt-auto flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            {canBuy ? (
-              <Price paise={variant.price} className="text-[18px]" />
-            ) : (
-              <span className="text-[18px] font-bold text-ink-faint">—</span>
-            )}
-            {hasDiscount && (
-              <span className="block text-[11px] text-ink-faint line-through tabular">
-                ₹{Math.round(variant.mrp / 100)}
-              </span>
-            )}
+        {!wide && (
+          <div className="pt-2.5 px-1">
+            {name}
+            {price}
           </div>
-
-          <AddControl product={product} variant={variant} disabled={!canBuy} />
-        </div>
-      </motion.article>
+        )}
+      </article>
 
       <ProductDetailsModal
         product={product}
-        isOpen={sheetOpen}
-        onClose={() => setSheetOpen(false)}
+        origin={origin}
+        isOpen={origin !== null}
+        onClose={() => setOrigin(null)}
       />
     </>
   );
@@ -263,5 +198,4 @@ const ProductCard = memo(({ product }) => {
 
 ProductCard.displayName = 'ProductCard';
 
-export { Price, AddControl };
 export default ProductCard;

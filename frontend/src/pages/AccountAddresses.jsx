@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 
 import AddressManager from '../components/AddressManager';
 import PageHeader from '../components/PageHeader';
+import { MOODS } from '../lib/moods';
 import { pageIn } from '../lib/motion';
 
 /**
@@ -24,9 +25,9 @@ const AccountAddresses = () => {
 
   return (
     <motion.div {...pageIn} className="min-h-screen bg-surface">
-      <PageHeader title="Delivery Address" onBack={() => navigate('/account')} />
+      <PageHeader title="Addresses" mood={MOODS.peach} onBack={() => navigate('/account')} />
 
-      <div className="px-[25px] pt-6 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:pb-10">
+      <div className="max-w-3xl mx-auto px-4 pt-1 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:pb-10">
         <AddressManager onSelectAddress={setSelected} selectedAddressId={selected?._id} />
       </div>
     </motion.div>

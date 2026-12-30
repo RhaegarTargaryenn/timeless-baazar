@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 
 import { api } from '../lib/api';
 import { spring, tap, sheetMotion, fade, gridItem, gridContainer } from '../lib/motion';
+import { MOODS } from '../lib/moods';
 import { cx } from './ui';
 
 const EMPTY = {
@@ -21,9 +22,10 @@ const EMPTY = {
 };
 
 const LABEL_ICON = { Home, Work: Briefcase, Other: MapPin };
+const LABEL_MOOD = { Home: MOODS.sun, Work: MOODS.sky, Other: MOODS.peach };
 
 const inputClass =
-  'w-full h-12 px-4 rounded-2xl bg-surface-sunken border border-line text-ink placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500';
+  'w-full h-[52px] px-4 rounded-2xl bg-surface-sunken border border-transparent text-[16px] text-ink placeholder:text-ink-muted focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500';
 
 const AddressManager = ({ onSelectAddress, selectedAddressId }) => {
   const [addresses, setAddresses] = useState([]);
@@ -99,7 +101,7 @@ const AddressManager = ({ onSelectAddress, selectedAddressId }) => {
 
   return (
     <div>
-      <h2 className="text-base font-bold text-ink mb-3">Where should we deliver?</h2>
+      <h2 className="text-[21px] font-bold text-ink mb-3">Where should we deliver?</h2>
 
       <motion.div
         variants={gridContainer}
@@ -118,44 +120,42 @@ const AddressManager = ({ onSelectAddress, selectedAddressId }) => {
               whileTap={tap}
               onClick={() => onSelectAddress(address)}
               className={cx(
-                'relative p-4 rounded-card border-2 cursor-pointer transition-colors',
+                'relative p-4 rounded-tile border-2 cursor-pointer transition-colors',
                 active
                   ? 'border-brand-600 bg-brand-50 dark:bg-brand-950/30'
-                  : 'border-line bg-surface-raised'
+                  : 'border-transparent bg-surface-sunken'
               )}
             >
               <div className="flex items-start gap-3">
                 <span
-                  className={cx(
-                    'w-10 h-10 rounded-xl flex items-center justify-center shrink-0',
-                    active ? 'bg-brand-600 text-white' : 'bg-surface-sunken text-ink-muted'
-                  )}
+                  style={{ backgroundColor: LABEL_MOOD[address.label] ?? MOODS.peach }}
+                  className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 text-[#1d2419]"
                 >
-                  <Icon className="w-4.5 h-4.5" />
+                  <Icon className="w-6 h-6" weight="duotone" />
                 </span>
 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-ink">{address.label}</span>
+                    <span className="text-[17px] font-bold text-ink">{address.label}</span>
                     {address.isDefault && (
-                      <span className="px-1.5 py-0.5 rounded-full bg-surface-sunken text-[10px] font-bold text-ink-muted">
+                      <span className="px-2 py-0.5 rounded-full bg-surface-raised text-[12px] font-semibold text-ink-muted">
                         Default
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-ink-muted mt-1 leading-relaxed">
+                  <p className="text-[15px] leading-[21px] text-ink">
                     {[address.street, address.street2, address.village]
                       .filter(Boolean)
                       .join(', ')}
                   </p>
-                  <p className="text-xs text-ink-faint mt-0.5">
+                  <p className="text-[14px] text-ink-muted">
                     {address.city}, {address.state} — {address.zipCode}
                   </p>
                   {address.phone && (
-                    <p className="text-xs text-ink-faint mt-0.5">{address.phone}</p>
+                    <p className="text-[14px] text-ink-muted">{address.phone}</p>
                   )}
 
-                  <div className="flex items-center gap-4 mt-2.5">
+                  <div className="flex items-center gap-5 mt-1 -mb-2">
                     <button
                       onClick={(event) => {
                         event.stopPropagation();
@@ -163,7 +163,7 @@ const AddressManager = ({ onSelectAddress, selectedAddressId }) => {
                         setForm({ ...EMPTY, ...address });
                         setFormOpen(true);
                       }}
-                      className="text-xs font-semibold text-brand-600"
+                      className="py-2.5 text-[15px] font-semibold text-brand-600"
                     >
                       Edit
                     </button>
@@ -172,7 +172,7 @@ const AddressManager = ({ onSelectAddress, selectedAddressId }) => {
                         event.stopPropagation();
                         remove(address._id);
                       }}
-                      className="text-xs font-semibold text-ink-faint hover:text-coral"
+                      className="py-2.5 text-[15px] font-semibold text-ink-muted hover:text-coral"
                     >
                       Delete
                     </button>
@@ -202,7 +202,7 @@ const AddressManager = ({ onSelectAddress, selectedAddressId }) => {
           setForm(EMPTY);
           setFormOpen(true);
         }}
-        className="w-full mt-3 h-14 rounded-card border-2 border-dashed border-line text-sm font-semibold text-ink-muted flex items-center justify-center gap-2 hover:border-brand-400 hover:text-brand-600 transition-colors"
+        className="w-full mt-3 h-[60px] rounded-full bg-surface-sunken text-[16px] font-semibold text-ink flex items-center justify-center gap-2"
       >
         <Plus className="w-4 h-4" />
         Add a new address
@@ -223,17 +223,17 @@ const AddressManager = ({ onSelectAddress, selectedAddressId }) => {
               <motion.form
                 {...sheetMotion}
                 onSubmit={submit}
-                className="relative w-full sm:max-w-md bg-surface rounded-t-sheet sm:rounded-sheet max-h-[92vh] flex flex-col"
+                className="relative w-full sm:max-w-md bg-surface rounded-t-[32px] sm:rounded-[32px] max-h-[92vh] flex flex-col"
               >
-                <div className="shrink-0 flex items-center gap-3 px-5 pt-4 pb-3 border-b border-line">
-                  <h3 className="flex-1 text-base font-bold text-ink">
+                <div className="shrink-0 flex items-center gap-3 px-5 pt-5 pb-1">
+                  <h3 className="flex-1 text-[23px] font-bold text-ink">
                     {editing ? 'Edit address' : 'New address'}
                   </h3>
                   <button
                     type="button"
                     onClick={() => setFormOpen(false)}
                     aria-label="Close"
-                    className="w-9 h-9 rounded-full bg-surface-sunken flex items-center justify-center text-ink-muted"
+                    className="press w-11 h-11 rounded-full bg-surface-sunken flex items-center justify-center text-ink"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -258,7 +258,7 @@ const AddressManager = ({ onSelectAddress, selectedAddressId }) => {
                             <motion.span
                               layoutId="address-label"
                               transition={spring.layout}
-                              className="absolute inset-0 rounded-2xl bg-forest"
+                              className="absolute inset-0 rounded-2xl bg-brand-600"
                             />
                           )}
                           <span className="relative flex items-center gap-1.5">
@@ -328,20 +328,20 @@ const AddressManager = ({ onSelectAddress, selectedAddressId }) => {
                     placeholder="Mobile number"
                     className={cx(inputClass, 'tabular')}
                   />
-                  <p className="text-xs text-ink-faint">
+                  <p className="text-[14px] text-ink-muted">
                     We only use your number to call about this delivery.
                   </p>
                 </div>
 
                 <div
-                  className="shrink-0 px-5 pt-3 border-t border-line"
+                  className="shrink-0 px-5 pt-2"
                   style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}
                 >
                   <motion.button
                     whileTap={tap}
                     type="submit"
                     disabled={saving}
-                    className="w-full h-13 py-3.5 rounded-full bg-brand-600 text-white font-bold shadow-brand disabled:opacity-60 flex items-center justify-center gap-2"
+                    className="w-full h-[60px] rounded-full bg-brand-600 text-white text-[17px] font-semibold disabled:opacity-60 flex items-center justify-center gap-2"
                   >
                     {saving && <Loader2 className="w-4 h-4 animate-spin" />}
                     {editing ? 'Save changes' : 'Save address'}

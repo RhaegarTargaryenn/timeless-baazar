@@ -10,7 +10,9 @@ import useCartStore from '../store/cartStore';
 import { api, formatRupees } from '../lib/api';
 import AddressManager from '../components/AddressManager';
 import PaymentMethod from '../components/PaymentMethod';
-import ForestHeader, { Sheet } from '../components/ForestHeader';
+import PageHeader from '../components/PageHeader';
+import ProductPhoto from '../components/ProductPhoto';
+import { MOODS } from '../lib/moods';
 import OrderAccepted from '../components/OrderAccepted';
 import { Price } from '../components/ProductCard';
 import { pageIn, spring, tap, EASE } from '../lib/motion';
@@ -130,7 +132,6 @@ const Checkout = () => {
       // The one pattern the customer is meant to notice. This is the moment the
       // whole flow exists for, and it lands with the order-accepted screen.
       haptic('success');
-      toast.success('Order placed!');
     } catch (error) {
       /*
         Show what the server actually said, fields included.
@@ -202,44 +203,50 @@ const Checkout = () => {
         to the address, and only from step 1 does it drop out to wherever the
         customer came from.
       */}
-      <ForestHeader
+      <PageHeader
         title="Checkout"
-        showBack
+        mood={MOODS.sun}
         onBack={() => (step > 1 ? setStep(step - 1) : navigate(-1))}
-        className="[&_h1]:text-white"
-      >
-        <div className="flex items-center gap-2 mt-5">
-          {STEPS.map(({ id, label, icon: Icon }) => {
-            const done = step > id;
-            const active = step === id;
-            return (
-              <button
-                key={id}
-                onClick={() => done && setStep(id)}
-                disabled={!done}
-                className={cx(
-                  'flex-1 flex items-center gap-2 px-3 h-11 rounded-full text-xs font-semibold transition-colors',
-                  active && 'bg-white text-forest',
-                  done && 'bg-white/15 text-white',
-                  !active && !done && 'bg-white/5 text-white/40'
-                )}
-              >
-                <span
-                  className={cx(
-                    'w-5 h-5 rounded-full flex items-center justify-center shrink-0',
-                    active ? 'bg-forest text-white' : done ? 'bg-brand-500 text-white' : 'bg-white/10'
-                  )}
-                >
-                  {done ? <Check className="w-3 h-3" /> : <Icon className="w-3 h-3" />}
-                </span>
-                {label}
-              </button>
-            );
-          })}
-        </div>
-      </ForestHeader>
+        below={
+          <ol className="flex gap-2 px-4 pb-3">
+            {STEPS.map(({ id, label, icon: Icon }) => {
+              const done = step > id;
+              const active = step === id;
+              return (
+                <li key={id} className="flex-1">
+                  <button
+                    type="button"
+                    onClick={() => setStep(id)}
+                    disabled={!done}
+                    aria-current={active ? 'step' : undefined}
+                    className={cx(
+                      'relative w-full h-12 rounded-full flex items-center justify-center gap-2 text-[16px] font-semibold',
+                      active ? 'text-[#1d2419]' : 'bg-surface-sunken text-ink-muted'
+                    )}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="checkout-step"
+                        transition={spring.layout}
+                        style={{ backgroundColor: MOODS.sun }}
+                        className="absolute inset-0 rounded-full"
+                      />
+                    )}
+                    {done ? (
+                      <Check className="relative w-5 h-5 text-brand-600" />
+                    ) : (
+                      <Icon className="relative w-5 h-5" weight="duotone" />
+                    )}
+                    <span className="relative">{label}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        }
+      />
 
-      <Sheet className="px-4 pt-5 pb-36 sm:pb-8">
+      <div className="max-w-3xl mx-auto px-4 pt-3 pb-8">
         <AnimatePresence mode="wait">
           <motion.div
             key={step}
@@ -262,7 +269,7 @@ const Checkout = () => {
 
                 {/* Coupon */}
                 <div className="mt-6">
-                  <p className="text-sm font-bold text-ink mb-2">Have a code?</p>
+                  <p className="text-[17px] font-bold text-ink mb-2">Have a code?</p>
                   {appliedCoupon ? (
                     <div className="flex items-center gap-3 p-3 rounded-2xl bg-brand-50 dark:bg-brand-950/40 border border-brand-200 dark:border-brand-900">
                       <Tag className="w-4 h-4 text-brand-700 dark:text-brand-400 shrink-0" />
@@ -292,13 +299,13 @@ const Checkout = () => {
                         value={discountCode}
                         onChange={(e) => setDiscountCode(e.target.value.toUpperCase())}
                         placeholder="Enter code"
-                        className="flex-1 h-12 px-4 rounded-2xl bg-surface-sunken border border-line text-ink font-mono tracking-wide placeholder:font-sans placeholder:tracking-normal placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500"
+                        className="flex-1 min-w-0 h-[52px] px-5 rounded-full bg-surface-sunken border border-transparent text-[16px] text-ink font-mono tracking-wide placeholder:font-sans placeholder:tracking-normal placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500"
                       />
                       <motion.button
                         whileTap={tap}
                         onClick={applyCoupon}
                         disabled={checkingCoupon || !discountCode.trim()}
-                        className="px-5 h-12 rounded-2xl bg-forest text-white text-sm font-bold disabled:opacity-40"
+                        className="press px-6 h-[52px] rounded-full bg-brand-600 text-white text-[16px] font-semibold disabled:opacity-40"
                       >
                         {checkingCoupon ? '...' : 'Apply'}
                       </motion.button>
@@ -307,8 +314,18 @@ const Checkout = () => {
                 </div>
 
                 {/* Summary */}
-                <motion.div layout className="mt-6 p-4 rounded-card bg-surface-sunken">
-                  <div className="flex items-center justify-between text-sm">
+                <motion.div layout className="mt-6 p-5 rounded-tile bg-surface-sunken">
+                  <div className="mb-4 flex -space-x-4">
+                    {items.slice(0, 7).map((item) => (
+                      <ProductPhoto
+                        key={`${item.productId}-${item.variantId}`}
+                        src={item.image}
+                        alt={item.name}
+                        className="w-14 rounded-full ring-[3px] ring-surface-sunken"
+                      />
+                    ))}
+                  </div>
+                  <div className="flex items-center justify-between text-[16px]">
                     <span className="text-ink-muted">Subtotal</span>
                     <span className="font-semibold text-ink tabular">
                       {formatRupees(subtotal)}
@@ -318,20 +335,20 @@ const Checkout = () => {
                     <motion.div
                       initial={{ opacity: 0, height: 0 }}
                       animate={{ opacity: 1, height: 'auto' }}
-                      className="flex items-center justify-between text-sm mt-2 text-brand-700 dark:text-brand-400"
+                      className="flex items-center justify-between text-[16px] mt-2 text-brand-700 dark:text-brand-400"
                     >
                       <span>Discount</span>
                       <span className="font-semibold tabular">−{formatRupees(discount)}</span>
                     </motion.div>
                   )}
-                  <div className="flex items-center justify-between text-sm mt-2">
+                  <div className="flex items-center justify-between text-[16px] mt-2">
                     <span className="text-ink-muted">Delivery</span>
                     <span className="font-semibold text-brand-600">Free</span>
                   </div>
                   <div className="h-px bg-line my-3" />
                   <div className="flex items-center justify-between">
-                    <span className="text-sm font-bold text-ink">Total</span>
-                    <Price paise={total} className="text-xl" />
+                    <span className="text-[18px] font-bold text-ink">Total</span>
+                    <Price paise={total} className="text-[24px]" />
                   </div>
                 </motion.div>
               </>
@@ -339,12 +356,12 @@ const Checkout = () => {
           </motion.div>
         </AnimatePresence>
 
-        <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] sm:bottom-4 mt-6 z-30">
+        <div className="sticky bottom-[max(1rem,env(safe-area-inset-bottom))] mt-6 z-20">
           <motion.button
             whileTap={tap}
             onClick={next}
             disabled={isProcessing}
-            className="w-full h-14 rounded-full bg-brand-600 text-white font-bold shadow-brand flex items-center justify-center gap-2 disabled:opacity-60"
+            className="w-full h-[60px] rounded-full bg-brand-600 text-white text-[17px] font-semibold flex items-center justify-center gap-2 disabled:opacity-60"
           >
             {isProcessing ? (
               <>
@@ -359,13 +376,12 @@ const Checkout = () => {
             ) : (
               <>
                 Place order
-                <span className="opacity-70">·</span>
                 <span className="tabular">{formatRupees(total)}</span>
               </>
             )}
           </motion.button>
         </div>
-      </Sheet>
+      </div>
     </motion.div>
   );
 };

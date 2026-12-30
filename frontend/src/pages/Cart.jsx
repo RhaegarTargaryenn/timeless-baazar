@@ -1,109 +1,79 @@
-import React, { useState, useEffect } from 'react';
+import React, { forwardRef, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Minus, Plus, X, ShoppingBag, Trash2 } from '../components/icons';
 
 import useCartStore from '../store/cartStore';
-import { formatRupees } from '../lib/api';
 import { Price } from '../components/ProductCard';
+import ProductPhoto from '../components/ProductPhoto';
+import Rupees from '../components/Rupees';
 import { Button, EmptyState, cx } from '../components/ui';
-import PageHeader from '../components/PageHeader';
+import PageHeader, { BandButton } from '../components/PageHeader';
+import { MOODS } from '../lib/moods';
 import { haptic } from '../lib/haptics';
 import { pageIn, spring, tap, gridItem, gridContainer, EASE } from '../lib/motion';
 
 /**
- * The cart, from the Figma source (node `1:1015`, "My Cart").
- *
- * A centred title over a full-bleed hairline, then one row per line: the photo
- * at the left, the name with a dismiss X opposite it, the unit beneath, and a
- * counter weighed against the line total. Rows are separated by an inset
- * hairline rather than being drawn as cards -- the design reads as a list, not
- * a stack of tiles.
- *
- * It used to redirect straight to /checkout whenever it held anything, so the
- * cart tab could never be opened simply to look at.
+ * The cart: one row per line, with the checkout button always in reach.
  */
 
-const CartLine = ({ item }) => {
+// forwardRef because AnimatePresence's popLayout measures the row it removes.
+const CartLine = forwardRef(({ item }, ref) => {
   const updateQuantity = useCartStore((state) => state.updateQuantity);
   const removeItem = useCartStore((state) => state.removeItem);
 
   return (
     <motion.div
+      ref={ref}
       variants={gridItem}
       layout
       exit={{ opacity: 0, x: -40, transition: { duration: 0.18 } }}
       transition={spring.layout}
-      className="flex gap-3 sm:gap-4 py-[30px] border-b border-line"
+      className="flex gap-3 sm:gap-4 py-4 border-b border-line"
     >
-      {/*
-        The photo floats; the design gives it no tile of its own. It narrows
-        below `sm`: the design's 85px plus the 46px stepper and the line total
-        needs 355px of room, and a 320px phone does not have it -- the row spilled
-        past the right edge and gave the page a horizontal scroll.
-      */}
-      <div className="w-[64px] sm:w-[85px] shrink-0 flex items-center justify-center">
-        {item.image ? (
-          <img
-            src={item.image}
-            alt=""
-            loading="lazy"
-            className="max-w-full max-h-[64px] sm:max-h-[85px] object-contain"
-          />
-        ) : (
-          <div className="text-3xl opacity-30">🛒</div>
-        )}
-      </div>
+      <ProductPhoto src={item.image} className="w-[88px] self-start shrink-0 rounded-[20px]" />
 
       <div className="flex-1 min-w-0">
         <div className="flex items-start gap-2">
-          <h3 className="flex-1 min-w-0 text-[16px] font-bold tracking-[0.1px] text-ink leading-[18px] line-clamp-2">
+          <h3 className="flex-1 min-w-0 text-[16px] font-medium tracking-normal text-ink leading-[20px] line-clamp-2">
             {item.name}
           </h3>
           <motion.button
             whileTap={tap}
             onClick={() => removeItem(item.productId, item.variantId)}
             aria-label={`Remove ${item.name}`}
-            className="shrink-0 -mt-1 -mr-1 w-8 h-8 flex items-center justify-center text-ink-faint hover:text-coral transition-colors"
+            className="shrink-0 -mt-2.5 -mb-3 -mr-2.5 w-10 h-10 flex items-center justify-center text-ink-faint hover:text-coral transition-colors"
           >
             <X className="w-[18px] h-[18px]" />
           </motion.button>
         </div>
 
-        <p className="mt-1.5 text-[14px] leading-[18px] text-ink-muted line-clamp-1">
+        <p className="mt-0.5 text-[14px] leading-[18px] text-ink-muted line-clamp-1">
           {item.variantLabel}
           {item.nameHindi ? `, ${item.nameHindi}` : ''}
         </p>
 
-        <div className="mt-4 flex items-center justify-between gap-2">
-          <div className="flex items-center">
-            <motion.button
-              whileTap={tap}
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <div className="h-10 flex items-center rounded-full bg-brand-600 text-white">
+            <button
+              type="button"
               onClick={() => updateQuantity(item.productId, item.variantId, item.quantity - 1)}
               aria-label="Reduce quantity"
-              className="w-10 h-10 sm:w-[46px] sm:h-[46px] rounded-[17px] border border-line flex items-center justify-center text-ink-faint shrink-0"
+              className="w-10 h-full flex items-center justify-center"
             >
-              <Minus className="w-[18px] h-[18px]" />
-            </motion.button>
-
-            <motion.span
-              key={item.quantity}
-              initial={{ y: -6, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              transition={spring.snappy}
-              className="w-[34px] sm:w-[42px] text-center text-[16px] font-semibold text-ink tabular"
-            >
+              <Minus className="w-4 h-4" />
+            </button>
+            <span className="min-w-[20px] text-center text-[15px] font-semibold tabular">
               {item.quantity}
-            </motion.span>
-
-            <motion.button
-              whileTap={tap}
+            </span>
+            <button
+              type="button"
               onClick={() => updateQuantity(item.productId, item.variantId, item.quantity + 1)}
               aria-label="Increase quantity"
-              className="w-10 h-10 sm:w-[46px] sm:h-[46px] rounded-[17px] border border-line flex items-center justify-center text-brand-600 shrink-0"
+              className="w-10 h-full flex items-center justify-center"
             >
-              <Plus className="w-[18px] h-[18px]" />
-            </motion.button>
+              <Plus className="w-4 h-4" />
+            </button>
           </div>
 
           <Price
@@ -114,7 +84,9 @@ const CartLine = ({ item }) => {
       </div>
     </motion.div>
   );
-};
+});
+
+CartLine.displayName = 'CartLine';
 
 const Cart = () => {
   const navigate = useNavigate();
@@ -164,24 +136,20 @@ const Cart = () => {
     <motion.div {...pageIn} className="min-h-screen bg-surface flex flex-col">
       {/* ── Header ───────────────────────────────────────────────────────── */}
       <PageHeader
-        title="My Cart"
+        title="My cart"
+        mood={MOODS.mint}
         right={
           canClearAll && (
-            <motion.button
-              whileTap={tap}
+            <BandButton
+              label={confirming ? 'Keep my items' : 'Remove everything from the cart'}
+              aria-expanded={confirming}
               onClick={() => {
                 haptic('tap');
                 setConfirming((open) => !open);
               }}
-              aria-label={confirming ? 'Keep my items' : 'Remove everything from the cart'}
-              aria-expanded={confirming}
-              className={cx(
-                'w-10 h-10 flex items-center justify-center transition-colors',
-                confirming ? 'text-coral' : 'text-ink-faint hover:text-coral'
-              )}
             >
-              <Trash2 className="w-[22px] h-[22px]" />
-            </motion.button>
+              <Trash2 className="w-5 h-5" />
+            </BandButton>
           )
         }
         /*
@@ -200,10 +168,10 @@ const Cart = () => {
                 animate={{ height: 'auto', opacity: 1 }}
                 exit={{ height: 0, opacity: 0 }}
                 transition={{ duration: 0.2, ease: EASE }}
-                className="overflow-hidden bg-surface-sunken"
+                className="overflow-hidden"
               >
-                <div className="flex items-center gap-2 px-[25px] py-3">
-                  <p className="flex-1 text-[13px] text-ink-muted">
+                <div className="flex items-center gap-2 mx-4 mb-2 pl-4 pr-2 py-2 rounded-[20px] bg-surface-sunken">
+                  <p className="flex-1 text-[15px] text-ink">
                     Remove all {items.length} items?
                   </p>
                   <Button size="sm" variant="secondary" onClick={() => setConfirming(false)}>
@@ -221,7 +189,7 @@ const Cart = () => {
 
       {items.length === 0 ? (
         <EmptyState
-          icon={<ShoppingBag className="w-7 h-7" />}
+          icon={<ShoppingBag className="w-10 h-10" weight="duotone" />}
           title="Your cart is empty"
           message="Add some dal, rice or masala and it will show up here."
           action={<Button to="/products">Start shopping</Button>}
@@ -236,7 +204,7 @@ const Cart = () => {
             variants={gridContainer}
             initial="initial"
             animate="animate"
-            className="flex-1 px-[25px] [&>div:last-child]:border-b-0"
+            className="flex-1 w-full max-w-3xl mx-auto px-4 [&>div:last-child]:border-b-0"
           >
             <AnimatePresence mode="popLayout">
               {items.map((item) => (
@@ -252,25 +220,18 @@ const Cart = () => {
           */}
           <div
             className={cx(
-              'sticky bottom-0 z-30 bg-surface px-[25px] pt-4 border-t border-line',
-              'pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:pb-5'
+              'sticky bottom-0 z-20 w-full max-w-3xl mx-auto bg-surface px-4 pt-3',
+              'pb-[calc(4.75rem+env(safe-area-inset-bottom))] sm:pb-5'
             )}
           >
             <motion.button
               whileTap={tap}
               onClick={() => navigate('/checkout')}
-              className="relative w-full h-[67px] rounded-[19px] bg-brand-600 text-[#FCFCFC] text-[18px] font-semibold flex items-center justify-center"
+              className="w-full h-[60px] px-6 rounded-full bg-brand-600 text-white text-[17px] font-semibold flex items-center justify-between"
             >
-              Go to Checkout
-              {/*
-                The total rides inside the button as a darker chip, exactly as
-                the design draws it. Indicative only — the server recomputes
-                every price from the live catalogue when the order is placed, so
-                a stale figure can be shown but never charged.
-              */}
-              <span className="absolute right-4 px-[5px] py-[2px] rounded-[4px] bg-[#489E67] text-[12px] font-semibold tabular">
-                {formatRupees(subtotal)}
-              </span>
+              {/* Indicative only: the server recomputes every price when the order is placed. */}
+              <Rupees paise={subtotal} />
+              Go to checkout
             </motion.button>
           </div>
         </>

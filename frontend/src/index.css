@@ -1,127 +1,65 @@
 /**
  * Typography.
  *
- * ## Why the fonts are self-hosted
+ * One family, Anek Devanagari, for both scripts: its Latin and its Hindi were
+ * drawn together, so "Arhar Dal / अरहर दाल" reads as one voice. Every product
+ * card shows both names, which is why this replaced the Inter + Noto pair.
  *
- * This file used to open with `@import url('https://fonts.googleapis.com/...')`,
- * which is the slowest way to load a webfont that exists. `@import` is not
- * discovered until this stylesheet has been downloaded and parsed, so the chain
- * ran HTML -> CSS -> Google's CSS -> the font file: four serialised round trips,
- * two of them to third-party origins needing their own DNS and TLS, before a
- * single word could render in the right face.
+ * Self-hosted: never add a Google Fonts @import or <link> back. Variable across
+ * 100-800, and `unicode-range` keeps Latin Extended asleep unless it is needed.
+ * The rupee sign lives in the Devanagari file, which every screen loads anyway.
  *
- * Serving the files from our own origin collapses that to one hop, and the
- * `<link rel="preload">` in index.html starts it while the HTML is still being
- * parsed rather than after the CSS lands.
- *
- * The old argument for the CDN -- that a visitor might already hold Inter in
- * cache from another site -- has not been true since browsers partitioned the
- * HTTP cache by top-level site in 2020. Self-hosting also keeps visitors' IP
- * addresses from being handed to a third party on every page load.
- *
- * ## Variable, not five static weights
- *
- * One file spans 100-900. The old `@import` asked for five separate cuts
- * (400/500/600/700/800), which is five requests and five files for what a
- * variable font does in one -- and it silently capped the design: any
- * `font-weight` the app used outside those five was synthesised by the browser.
- *
- * ## Devanagari
- *
- * **Every one of the shop's 71 products has a Hindi name**, and Inter contains
- * no Devanagari at all -- so all of it was rendering in whatever the operating
- * system happened to supply: Nirmala UI on Windows, Devanagari Sangam MN on
- * iOS, something else again on Android. Noto Sans Devanagari makes it one face
- * everywhere, and it is drawn to sit next to a neo-grotesque like Inter.
- *
- * Nothing here is loaded eagerly except Latin and the rupee: `unicode-range`
- * means a browser fetches a file only when it actually has to paint a character
- * from it, so the 121 kB Devanagari face costs nothing on a screen with no
- * Hindi on it, and the Latin Extended face costs nothing until someone types an
- * accent.
- */
-
-/* Inter -- Latin. The only face every screen needs, so index.html preloads it. */
-@font-face {
-  font-family: 'Inter';
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-  src: url('/fonts/inter-latin.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
-    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
-    U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-/**
- * Inter -- the rupee sign, on its own.
- *
- * ₹ is U+20B9, which Google's subsetting puts in Latin Extended. That would
- * have meant pulling an 85 kB file to draw one glyph -- a glyph that appears on
- * every price, on every screen, so it could never be lazy. Subsetted to exactly
- * this character it is **2.3 kB**.
- *
- * Regenerate with, of all things, Google's own API:
- *   fonts.googleapis.com/css2?family=Inter:wght@100..900&text=%E2%82%B9
+ * ascent/descent-override: the font reserves tall headroom for Hindi matras,
+ * which pushed Latin labels visibly high inside buttons. These centre them.
  */
 @font-face {
-  font-family: 'Inter';
+  font-family: 'Anek Devanagari';
   font-style: normal;
-  font-weight: 100 900;
+  font-weight: 100 800;
   font-display: swap;
-  src: url('/fonts/inter-rupee.woff2') format('woff2');
-  unicode-range: U+20B9;
+  src: url('/fonts/anek-latin.woff2') format('woff2');
+  ascent-override: 95%;
+  descent-override: 35%;
+  line-gap-override: 0%;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212,
+    U+2215, U+FEFF, U+FFFD;
 }
 
-/**
- * Inter -- Latin Extended, minus the rupee.
- *
- * A safety net for accented text, never fetched by the shop's own English and
- * Hindi content. U+20B9 is deliberately carved out of the U+20AD-20C0 run above
- * it, so the rupee resolves to the 2.3 kB file and this one stays asleep.
- */
 @font-face {
-  font-family: 'Inter';
+  font-family: 'Anek Devanagari';
   font-style: normal;
-  font-weight: 100 900;
+  font-weight: 100 800;
   font-display: swap;
-  src: url('/fonts/inter-latin-ext.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
-    U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
-    U+20A0-20AB, U+20AD-20B8, U+20BA-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  src: url('/fonts/anek-devanagari.woff2') format('woff2');
+  ascent-override: 95%;
+  descent-override: 35%;
+  line-gap-override: 0%;
+  unicode-range: U+0900-097F, U+1CD0-1CF4, U+1CF7-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0,
+    U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B0A;
 }
 
-/* Noto Sans Devanagari -- the product names. Fetched only when Hindi paints. */
 @font-face {
-  font-family: 'Noto Sans Devanagari';
+  font-family: 'Anek Devanagari';
   font-style: normal;
-  font-weight: 100 900;
+  font-weight: 100 800;
   font-display: swap;
-  src: url('/fonts/noto-devanagari.woff2') format('woff2');
-  unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0,
-    U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B09;
+  src: url('/fonts/anek-latin-ext.woff2') format('woff2');
+  ascent-override: 95%;
+  descent-override: 35%;
+  line-gap-override: 0%;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF,
+    U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20A7, U+20A9-20AB, U+20AD-20B8,
+    U+20BA-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
-/**
- * The metric-matched fallback.
- *
- * `font-display: swap` shows text immediately in a system font and swaps when
- * Inter lands. Left alone that swap reflows the page, because Arial sets wider
- * and shorter than Inter -- a visible jolt, and a Cumulative Layout Shift
- * penalty on a metric the shop is measured by.
- *
- * These overrides stretch the fallback to occupy the same box Inter will, so
- * the swap changes the shapes and nothing else. The numbers are the published
- * Inter-on-Arial values (the same ones Next.js generates for `next/font`); if
- * the font file is ever replaced, regenerate them with `fontaine` or `capsize`
- * rather than nudging them by eye.
- */
+/* Arial stretched to Anek's box, so the font swap does not reflow the page. */
 @font-face {
-  font-family: 'Inter Fallback';
+  font-family: 'Anek Fallback';
   src: local('Arial');
-  size-adjust: 107.12%;
-  ascent-override: 90.49%;
-  descent-override: 22.56%;
+  size-adjust: 93.8%;
+  ascent-override: 101.3%;
+  descent-override: 37.3%;
   line-gap-override: 0%;
 }
 
@@ -138,28 +76,37 @@
  */
 @layer base {
   /*
-   * Light values come from the Figma source (Online Groceries App UI):
-   * ink #181725, muted #7C7C7C, line #E2E2E2, sunken #F2F3F2 -- the grey the
-   * search field and the tinted category tiles are built on.
+   * Neutrals carry a trace of the leaf green. `--brand-*` flips in the dark
+   * theme because the light theme's deep green is unreadable on near-black.
    */
   :root {
     --surface: 255 255 255;
     --surface-raised: 255 255 255;
-    --surface-sunken: 242 243 242;
-    --line: 226 226 226;
-    --ink: 24 23 37;
-    --ink-muted: 124 124 124;
-    --ink-faint: 177 177 177;
+    --surface-sunken: 243 245 240;
+    --line: 226 231 221;
+    --ink: 29 36 25;
+    --ink-muted: 92 102 86;
+    --ink-faint: 122 132 116;
+    --brand-500: 24 140 76;
+    --brand-600: 12 120 61;
+    --brand-700: 10 99 51;
+    --brand-800: 8 78 40;
+    --band: 12 92 49;
   }
 
   .dark {
-    --surface: 17 20 26;
-    --surface-raised: 26 30 38;
-    --surface-sunken: 12 14 19;
-    --line: 38 44 54;
-    --ink: 242 244 247;
-    --ink-muted: 156 165 178;
-    --ink-faint: 110 120 134;
+    --surface: 18 22 18;
+    --surface-raised: 27 33 27;
+    --surface-sunken: 36 43 36;
+    --line: 48 57 48;
+    --ink: 240 244 238;
+    --ink-muted: 165 176 162;
+    --ink-faint: 128 140 126;
+    --brand-500: 74 160 104;
+    --brand-600: 46 130 77;
+    --brand-700: 44 122 72;
+    --brand-800: 36 102 60;
+    --band: 16 58 32;
   }
 
   html {
@@ -175,13 +122,7 @@
   }
 
   body {
-    /*
-      Inter first, Devanagari second: font fallback is resolved per character,
-      so Latin comes from Inter and Hindi drops through to Noto rather than to
-      whatever the OS would have picked.
-    */
-    font-family: 'Inter', 'Noto Sans Devanagari', 'Inter Fallback', -apple-system,
-      BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: 'Anek Devanagari', 'Anek Fallback', system-ui, sans-serif;
     /* The storefront sits on white; `surface-sunken` is a fill, not the page. */
     @apply bg-surface text-ink antialiased;
     /* The bottom nav is fixed; without this, the last row sits under it. */
@@ -255,6 +196,44 @@
   }
 }
 
+@layer components {
+  /* The coloured tile behind a product. `--tile` comes from the food itself. */
+  .tile {
+    background-color: var(--tile, rgb(var(--surface-sunken)));
+  }
+  .dark .tile {
+    background-color: color-mix(in srgb, var(--tile, #2b332b) 30%, #161b16);
+  }
+
+  /* Contact shadow under a cut-out bowl. */
+  .bowl-shadow {
+    position: absolute;
+    left: 20%;
+    right: 20%;
+    bottom: 5%;
+    height: 9%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgb(40 25 0 / 0.34), rgb(40 25 0 / 0));
+  }
+
+  /* Everything pressable answers the moment the finger lands. */
+  .press {
+    transition: transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .press:active {
+    transform: scale(0.96);
+  }
+
+  .bowl-lift {
+    transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .group:hover .bowl-lift {
+      transform: translateY(-3%) scale(1.05);
+    }
+  }
+}
+
 @layer utilities {
   .line-clamp-1 {
     display: -webkit-box;
@@ -307,4 +286,9 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Green text on near-black needs a lighter step than a green button does. */
+.dark .text-brand-600 {
+  color: #6bb383;
 }

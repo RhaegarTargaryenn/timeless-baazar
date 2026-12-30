@@ -1,68 +1,27 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, SearchX, WifiOff, SlidersHorizontal, X } from '../components/icons';
+import { SearchX, WifiOff, SlidersHorizontal } from '../components/icons';
 
-import ProductCard from '../components/ProductCard';
+import ProductCard, { PRODUCT_GRID, ProductCardSkeleton } from '../components/ProductCard';
+import { Bowl } from '../components/ProductPhoto';
+import SearchField from '../components/SearchField';
 import { useProducts } from '../hooks/useProducts';
-import { Skeleton, EmptyState, Button, WakingNotice, cx } from '../components/ui';
-import PageHeader from '../components/PageHeader';
+import { EmptyState, Button, WakingNotice, cx } from '../components/ui';
+import PageHeader, { BandButton } from '../components/PageHeader';
+import { MOODS } from '../lib/moods';
 import { gridContainer, pageIn, spring, tap } from '../lib/motion';
-import { tintFor } from '../lib/categoryTints';
+import { describeCategory, searchProducts } from '../lib/categories';
 
 /**
- * Explore, from the Figma source — two screens on one route.
+ * Explore -- two screens on one route.
  *
- * With nothing selected it is "Find Products" (node `1:749`): a centred title,
- * the search field, and a two-column grid of tinted category tiles. Pick one
- * and it becomes the category screen (node `1:862`): back arrow, the category's
- * name as the title, a filter control, and a two-column grid of the same
- * product cards Home uses.
- *
- * Which one shows is driven entirely by the URL, so the back arrow, a shared
- * link and the browser's own back button all agree.
+ * With nothing selected it is the wall of departments; pick one, or type, and
+ * it becomes a product list. Which one shows is driven entirely by the URL, so
+ * the back arrow, a shared link and the browser's own back button all agree.
  */
 
-const GUTTER = 'px-[25px]';
-
-/** Search: 51.5px at radius 15 on `#F2F3F2`, exactly as Home draws it. */
-const SearchField = ({ value, onChange }) => (
-  <div className="relative">
-    <Search
-      className="absolute left-[15px] top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-ink-muted pointer-events-none"
-    />
-    <input
-      type="search"
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      placeholder="Search Store"
-      className="w-full h-[51.5px] pl-[45px] pr-10 rounded-[15px] bg-surface-sunken text-[14px] font-semibold text-ink placeholder:text-ink-muted placeholder:font-semibold focus:outline-none focus:ring-2 focus:ring-brand-600/30"
-    />
-    {value && (
-      <button
-        type="button"
-        onClick={() => onChange('')}
-        aria-label="Clear search"
-        className="absolute right-3 top-1/2 -translate-y-1/2 w-7 h-7 flex items-center justify-center text-ink-muted"
-      >
-        <X className="w-4 h-4" />
-      </button>
-    )}
-  </div>
-);
-
-const GridSkeleton = ({ count = 6 }) => (
-  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-[15px]">
-    {Array.from({ length: count }).map((_, index) => (
-      <div key={index} className="h-[248px] p-[15px] border border-line rounded-card">
-        <Skeleton className="h-[100px] rounded-xl" />
-        <Skeleton className="h-4 w-4/5 mt-3" />
-        <Skeleton className="h-3.5 w-1/2 mt-2" />
-        <Skeleton className="h-[46px] w-[46px] rounded-[17px] ml-auto mt-6" />
-      </div>
-    ))}
-  </div>
-);
+const GUTTER = 'px-4 max-w-7xl mx-auto';
 
 const Products = () => {
   const location = useLocation();
@@ -90,27 +49,23 @@ const Products = () => {
     [location.search, navigate]
   );
 
-  const filtered = useMemo(() => {
-    const query = search.trim().toLowerCase();
-
-    return products.filter((product) => {
-      if (category !== 'all' && product.category?.slug !== category) return false;
-      if (!query) return true;
-
-      return (
-        product.name.toLowerCase().includes(query) ||
-        (product.nameHindi ?? '').includes(search.trim()) ||
-        (product.category?.name ?? '').toLowerCase().includes(query)
-      );
-    });
-  }, [products, category, search]);
+  const filtered = useMemo(
+    () =>
+      searchProducts(
+        category === 'all'
+          ? products
+          : products.filter((product) => product.category?.slug === category),
+        search
+      ),
+    [products, category, search]
+  );
 
   // Browsing is the state with no category and no query. Anything else is a
   // result list, and gets the back arrow and the category's own title.
   const browsing = category === 'all' && !search.trim();
   const activeCategory = categories.find((item) => item.slug === category);
   const title = browsing
-    ? 'Find Products'
+    ? 'Explore'
     : activeCategory?.name ?? (search.trim() ? `"${search.trim()}"` : 'Products');
 
   /*
@@ -139,7 +94,7 @@ const Products = () => {
   );
 
   return (
-    <motion.div {...pageIn} className="min-h-screen bg-surface pb-32 sm:pb-10">
+    <motion.div {...pageIn} className="min-h-screen bg-surface pb-44 sm:pb-10">
       {/* ── Header ───────────────────────────────────────────────────────── */}
       {/*
         Inside a category, back means the category grid -- not wherever history
@@ -148,21 +103,16 @@ const Products = () => {
       <PageHeader
         title={title}
         onBack={browsing ? undefined : () => navigate('/products')}
-        className="pb-1"
+        mood={activeCategory ? describeCategory(activeCategory).mood : MOODS.sun}
         right={
           !browsing && (
-            <motion.button
-              whileTap={tap}
-              onClick={() => setFilterOpen((open) => !open)}
-              aria-label="Filter by category"
+            <BandButton
+              label="Filter by category"
               aria-expanded={filterOpen}
-              className={cx(
-                'w-10 h-10 flex items-center justify-center transition-colors',
-                filterOpen ? 'text-brand-600' : 'text-ink'
-              )}
+              onClick={() => setFilterOpen((open) => !open)}
             >
-              <SlidersHorizontal className="w-[18px] h-[18px]" />
-            </motion.button>
+              <SlidersHorizontal className="w-5 h-5" />
+            </BandButton>
           )
         }
       />
@@ -181,7 +131,7 @@ const Products = () => {
             transition={{ duration: 0.22 }}
             className="overflow-hidden"
           >
-            <div className="flex gap-2 overflow-x-auto scrollbar-hide px-[25px] pt-4 pb-1">
+            <div className="flex gap-2 overflow-x-auto scrollbar-hide px-4 pt-4 pb-1">
               {[{ slug: 'all', name: 'All' }, ...categories].map((option) => {
                 const active = category === option.slug;
                 return (
@@ -190,7 +140,7 @@ const Products = () => {
                     whileTap={tap}
                     onClick={() => setParam('category', option.slug)}
                     className={cx(
-                      'relative shrink-0 h-10 px-4 rounded-[15px] border text-[14px] font-semibold whitespace-nowrap transition-colors',
+                      'relative shrink-0 h-10 px-4 rounded-full border text-[14px] font-semibold whitespace-nowrap transition-colors',
                       active ? 'border-brand-600 text-white' : 'border-line text-ink-muted'
                     )}
                   >
@@ -198,7 +148,7 @@ const Products = () => {
                       <motion.span
                         layoutId="filter-pill"
                         transition={spring.layout}
-                        className="absolute inset-0 rounded-[15px] bg-brand-600"
+                        className="absolute inset-0 rounded-full bg-brand-600"
                       />
                     )}
                     <span className="relative">{option.name}</span>
@@ -210,20 +160,21 @@ const Products = () => {
         )}
       </AnimatePresence>
 
-      {/* ── Search — only on the browse screen, as the design places it ──── */}
-      {browsing && (
-        /*
-          Capped and centred from `sm` up. Stretched across the full column a
-          search box is a 974px-wide input holding a 14px word, which reads as a
-          gap in the page rather than a control -- and it sits under a centred
-          title, so centring it keeps the two on one axis.
-        */
-        <div className={cx('mt-6 sm:mt-5', GUTTER)}>
-          <div className="sm:max-w-md sm:mx-auto">
-            <SearchField value={search} onChange={(value) => setParam('search', value)} />
-          </div>
+      {/*
+        Always here, not only while browsing: typing a letter turns the page
+        into results, and hiding the box then took it away mid-word.
+      */}
+      <div className={cx('pt-1', GUTTER)}>
+        <div className="sm:max-w-md sm:mx-auto">
+          <SearchField
+            value={search}
+            onChange={(value) => {
+              setSearch(value);
+              setParam('search', value);
+            }}
+          />
         </div>
-      )}
+      </div>
 
       <div className={cx('mt-5', GUTTER)}>
         {staleBanner}
@@ -231,7 +182,11 @@ const Products = () => {
         {waking && loading ? (
           <WakingNotice />
         ) : loading ? (
-          <GridSkeleton />
+          <div className={PRODUCT_GRID}>
+            {Array.from({ length: 6 }).map((_, index) => (
+              <ProductCardSkeleton key={index} />
+            ))}
+          </div>
         ) : error ? (
           <EmptyState
             icon={<WifiOff className="w-7 h-7" />}
@@ -240,45 +195,44 @@ const Products = () => {
             action={<Button onClick={reload}>Try again</Button>}
           />
         ) : browsing ? (
-          /* ── Category tiles (node 1:749) ───────────────────────────── */
-          <motion.div
-            variants={gridContainer}
-            initial="initial"
-            animate="animate"
-            className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-[15px]"
-          >
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
             {categories.map((item, index) => {
-              const tint = tintFor(index);
+              const { mood, hero } = describeCategory(item);
+              // The first and last run the full width, so six tiles read as a
+              // shop front rather than a table.
+              const wide = index === 0 || index === categories.length - 1;
               return (
-                <motion.button
+                <button
                   key={item._id}
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ ...spring.snappy, delay: Math.min(index, 7) * 0.04 }}
-                  whileTap={tap}
+                  type="button"
                   onClick={() => setParam('category', item.slug)}
-                  style={{ backgroundColor: tint.bg, borderColor: tint.border }}
-                  className="h-[189px] rounded-card border flex flex-col items-center justify-center gap-3 px-3"
+                  style={{ backgroundColor: mood }}
+                  className={cx(
+                    'press group relative h-[176px] sm:h-[220px] p-4 rounded-tile overflow-hidden text-left text-[#1d2419] flex flex-col justify-start',
+                    wide && 'col-span-2'
+                  )}
                 >
-                  <span className="h-[75px] flex items-center justify-center">
-                    {item.image ? (
-                      <img
-                        src={item.image}
-                        alt=""
-                        loading="lazy"
-                        className="max-h-[75px] max-w-full object-contain"
-                      />
-                    ) : (
-                      <span className="text-4xl">🛒</span>
-                    )}
-                  </span>
-                  <span className="text-[16px] font-bold tracking-[0.1px] leading-[22px] text-ink text-center">
+                  <span className="relative z-10 block text-[20px] leading-[23px] font-bold">
                     {item.name}
                   </span>
-                </motion.button>
+                  {item.nameHindi && (
+                    <span lang="hi" className="relative z-10 block text-[16px]">
+                      {item.nameHindi}
+                    </span>
+                  )}
+                  <Bowl
+                    src={hero}
+                    className={cx(
+                      'bowl-lift absolute',
+                      wide
+                        ? '-right-2 -bottom-10 w-[230px] h-[230px] sm:w-[280px] sm:h-[280px]'
+                        : '-right-6 -bottom-9 w-[160px] h-[160px] sm:w-[200px] sm:h-[200px]'
+                    )}
+                  />
+                </button>
               );
             })}
-          </motion.div>
+          </div>
         ) : filtered.length === 0 ? (
           <EmptyState
             icon={<SearchX className="w-7 h-7" />}
@@ -295,13 +249,12 @@ const Products = () => {
             }
           />
         ) : (
-          /* ── Product grid (node 1:862) ─────────────────────────────── */
           <motion.div
-            key={`${category}-${search}`}
+            key={category}
             variants={gridContainer}
             initial="initial"
             animate="animate"
-            className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-[15px]"
+            className={PRODUCT_GRID}
           >
             {filtered.map((product) => (
               <ProductCard key={product._id} product={product} />

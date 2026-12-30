@@ -19,7 +19,7 @@ const BUTTON_VARIANTS = {
   // toward the page as it shrinks instead of hovering at the same height while
   // getting smaller. That combination is what reads as physically pushed.
   primary:
-    'bg-brand-600 text-white shadow-brand active:shadow-press hover:bg-brand-700 active:bg-brand-800 disabled:bg-brand-600/50',
+    'bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800 disabled:bg-brand-600/50',
   secondary:
     'bg-surface-raised text-ink border border-line hover:bg-surface-sunken active:bg-surface-sunken',
   ghost: 'text-ink-muted hover:bg-surface-sunken active:bg-surface-sunken',
@@ -30,9 +30,9 @@ const BUTTON_VARIANTS = {
 const BUTTON_SIZES = {
   // 44px is the smallest comfortable touch target on a phone; nothing here
   // goes below it.
-  sm: 'h-10 px-3.5 text-sm rounded-xl gap-1.5',
-  md: 'h-12 px-5 text-sm rounded-2xl gap-2',
-  lg: 'h-14 px-6 text-base rounded-2xl gap-2',
+  sm: 'h-10 px-4 text-sm rounded-full gap-1.5',
+  md: 'h-12 px-6 text-[15px] rounded-full gap-2',
+  lg: 'h-14 px-6 text-base rounded-full gap-2',
 };
 
 export const Button = ({
@@ -197,7 +197,7 @@ export const Skeleton = ({ className, ...rest }) => (
  */
 export const PageSkeleton = () => (
   <div
-    className="min-h-screen bg-surface px-[25px] pt-6"
+    className="min-h-screen bg-surface px-4 pt-6"
     /*
       A screen reader should hear that something is loading, not read out the
       shape of nine empty boxes.
@@ -231,12 +231,12 @@ export const PageSkeleton = () => (
 export const EmptyState = ({ icon, title, message, action }) => (
   <div className="flex flex-col items-center text-center py-16 px-6">
     {icon && (
-      <div className="w-16 h-16 rounded-2xl bg-surface-sunken flex items-center justify-center text-ink-faint mb-4">
+      <div className="w-20 h-20 rounded-full bg-[#FFC83D] flex items-center justify-center text-[#1d2419] mb-4">
         {icon}
       </div>
     )}
-    <h3 className="text-base font-bold text-ink mb-1">{title}</h3>
-    {message && <p className="text-sm text-ink-muted max-w-xs mb-5">{message}</p>}
+    <h3 className="text-[21px] font-bold text-ink mb-1">{title}</h3>
+    {message && <p className="text-[15px] text-ink-muted max-w-xs mb-5">{message}</p>}
     {action}
   </div>
 );
@@ -280,7 +280,7 @@ const BADGE_TONES = {
 export const Badge = ({ tone = 'neutral', className, children }) => (
   <span
     className={cx(
-      'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold',
+      'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[12px] font-semibold',
       BADGE_TONES[tone],
       className
     )}

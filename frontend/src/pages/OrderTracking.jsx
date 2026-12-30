@@ -1,11 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Package,
   Clock,
   CheckCircle2,
   XCircle,
-  ChevronRight,
   MessageCircle,
   Receipt,
 } from '../components/icons';
@@ -16,21 +14,16 @@ import { api, formatRupees } from '../lib/api';
 import { Price } from '../components/ProductCard';
 import { Skeleton, EmptyState, Button, Badge, cx } from '../components/ui';
 import PageHeader from '../components/PageHeader';
+import ProductPhoto from '../components/ProductPhoto';
+import { MOODS } from '../lib/moods';
 import { pageIn, spring, tap, gridItem, gridContainer, EASE } from '../lib/motion';
 
 /**
  * Orders, and the journey of one of them.
  *
- * The design file has no orders screen, so this is built from the vocabulary
- * the converted screens already share: a centred 20px title over a full-bleed
- * hairline, a 25px gutter, and rows separated by hairlines rather than drawn as
- * cards -- the same list grammar as My Cart (`1:1015`). It reads as one app
- * with the order-accepted screen it is reached from, which the forest header it
- * used to wear did not.
- *
  * One screen, two views: the list, and a detail that slides in over it. The
  * detail is not a route of its own, so the browser back button leaves the
- * screen entirely -- the chevron in the header is what returns to the list.
+ * screen; the back button in the header is what returns to the list.
  */
 
 /**
@@ -79,7 +72,7 @@ const statusLabel = (status) =>
 
 /** A heading inside the detail view, matching the 18px rows on Account. */
 const SubHeading = ({ children }) => (
-  <h2 className="text-[18px] font-semibold text-ink mb-3">{children}</h2>
+  <h2 className="text-[21px] font-bold text-ink mb-3">{children}</h2>
 );
 
 const StatusTrail = ({ status }) => {
@@ -90,7 +83,7 @@ const StatusTrail = ({ status }) => {
   */
   if (status === CANCELLED) {
     return (
-      <div className="flex items-center gap-3 p-4 rounded-[19px] bg-surface-sunken">
+      <div className="flex items-center gap-3 p-4 rounded-tile bg-surface-sunken">
         <XCircle className="w-6 h-6 text-coral shrink-0" />
         <div>
           <p className="text-[16px] font-semibold text-ink">Order cancelled</p>
@@ -170,33 +163,45 @@ const StatusTrail = ({ status }) => {
   );
 };
 
-/** One row in the list. Hairline-separated, as My Cart draws its lines. */
+/** One order: the bowls that were in it, what state it is in, what it cost. */
 const OrderRow = ({ order, onOpen }) => (
   <motion.button
+    type="button"
     variants={gridItem}
-    whileTap={tap}
     onClick={onOpen}
-    className="w-full text-left py-[22px] border-b border-line flex items-center gap-4"
+    className="press w-full p-4 rounded-tile bg-surface-sunken text-left"
   >
-    <div className="min-w-0 flex-1">
-      <div className="flex items-center gap-2.5">
-        <p className="text-[16px] font-semibold text-ink font-mono tracking-wide truncate">
-          {order.orderNumber}
-        </p>
-        <Badge tone={statusTone(order.status)}>{statusLabel(order.status)}</Badge>
-      </div>
+    <span className="flex items-center justify-between gap-3">
+      <span className="flex -space-x-4">
+        {order.items.slice(0, 4).map((item, index) => (
+          <ProductPhoto
+            key={index}
+            src={item.image}
+            className="w-14 rounded-full ring-[3px] ring-surface-sunken"
+          />
+        ))}
+        {order.items.length > 4 && (
+          <span className="w-14 h-14 rounded-full ring-[3px] ring-surface-sunken bg-surface-raised flex items-center justify-center text-[15px] font-semibold text-ink">
+            +{order.items.length - 4}
+          </span>
+        )}
+      </span>
+      <Badge tone={statusTone(order.status)} className="!px-3 !py-1 !text-[13px]">
+        {statusLabel(order.status)}
+      </Badge>
+    </span>
 
-      <p className="mt-1.5 text-[14px] text-ink-muted truncate">
-        {order.items.length} item{order.items.length !== 1 ? 's' : ''} ·{' '}
-        {order.items[0]?.name}
-        {order.items.length > 1 && ` +${order.items.length - 1} more`}
-      </p>
-      <p className="mt-0.5 text-[13px] text-ink-faint">{formatDate(order.createdAt)}</p>
-    </div>
-
-    <span className="shrink-0 flex items-center gap-1.5 text-[16px] font-semibold text-ink tabular">
-      {formatRupees(order.total)}
-      <ChevronRight className="w-[18px] h-[18px] text-ink-faint" />
+    <span className="mt-3 flex items-end justify-between gap-3">
+      <span className="min-w-0">
+        <span className="block text-[17px] leading-[22px] font-semibold text-ink truncate">
+          {order.items[0]?.name}
+          {order.items.length > 1 && ` and ${order.items.length - 1} more`}
+        </span>
+        <span className="block text-[14px] text-ink-muted">
+          {formatDate(order.createdAt)}, {order.orderNumber}
+        </span>
+      </span>
+      <Price paise={order.total} className="shrink-0 text-[21px]" />
     </span>
   </motion.button>
 );
@@ -238,12 +243,12 @@ const OrderTracking = () => {
         which is what returns you to the order-accepted screen.
       */}
       <PageHeader
-        title={detail ? detail.orderNumber : 'Orders'}
-        titleClassName={detail ? 'font-mono tracking-wide' : undefined}
+        title={detail ? 'Your order' : 'Orders'}
+        mood={MOODS.sky}
         onBack={detail ? () => setOpenOrder(null) : undefined}
       />
 
-      <div className="px-[25px] pb-[calc(8rem+env(safe-area-inset-bottom))] sm:pb-10">
+      <div className="max-w-3xl mx-auto px-4 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:pb-10">
         <AnimatePresence mode="wait">
           {detail ? (
             <motion.div
@@ -252,8 +257,11 @@ const OrderTracking = () => {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -24 }}
               transition={{ duration: 0.24, ease: EASE }}
-              className="pt-7"
+              className="pt-1"
             >
+              <p className="mb-6 text-[15px] text-ink-muted">
+                {detail.orderNumber}, placed {formatDate(detail.createdAt)}
+              </p>
               <StatusTrail status={detail.status} />
 
               <div className="mt-9">
@@ -262,17 +270,9 @@ const OrderTracking = () => {
                   {detail.items.map((item, index) => (
                     <div
                       key={index}
-                      className="flex items-center gap-4 p-3 rounded-[19px] bg-surface-sunken"
+                      className="flex items-center gap-3.5"
                     >
-                      <div className="w-16 h-16 shrink-0 rounded-[14px] bg-surface-raised overflow-hidden">
-                        {item.image ? (
-                          <img src={item.image} alt="" className="w-full h-full object-cover" />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-ink-faint">
-                            <Package className="w-5 h-5" />
-                          </div>
-                        )}
-                      </div>
+                      <ProductPhoto src={item.image} className="w-16 shrink-0 rounded-2xl" />
                       <div className="flex-1 min-w-0">
                         <p className="text-[16px] font-semibold text-ink line-clamp-1">
                           {item.name}
@@ -289,7 +289,7 @@ const OrderTracking = () => {
                 </div>
               </div>
 
-              <div className="mt-6 p-5 rounded-[19px] bg-surface-sunken">
+              <div className="mt-6 p-5 rounded-tile bg-surface-sunken">
                 <div className="flex items-center justify-between text-[16px]">
                   <span className="text-ink-muted">Subtotal</span>
                   <span className="font-semibold text-ink tabular">
@@ -311,7 +311,7 @@ const OrderTracking = () => {
                 </div>
               </div>
 
-              <div className="mt-4 p-5 rounded-[19px] bg-surface-sunken">
+              <div className="mt-4 p-5 rounded-tile bg-surface-sunken">
                 <p className="text-[14px] font-semibold text-ink-muted mb-1.5">
                   Delivering to
                 </p>
@@ -332,7 +332,7 @@ const OrderTracking = () => {
                 )}`}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-8 w-full h-[67px] rounded-[19px] bg-brand-600 text-[#FFF9FF] text-[18px] font-semibold flex items-center justify-center gap-2.5"
+                className="mt-8 w-full h-14 rounded-full bg-brand-600 text-white text-[18px] font-semibold flex items-center justify-center gap-2.5"
               >
                 <MessageCircle className="w-5 h-5" />
                 Ask about this order
@@ -346,14 +346,14 @@ const OrderTracking = () => {
               exit={{ opacity: 0 }}
             >
               {loading ? (
-                <div className="pt-6 space-y-3">
+                <div className="space-y-3">
                   {Array.from({ length: 3 }).map((_, index) => (
-                    <Skeleton key={index} className="h-[92px] rounded-[19px]" />
+                    <Skeleton key={index} className="h-[140px] rounded-tile" />
                   ))}
                 </div>
               ) : orders.length === 0 ? (
                 <EmptyState
-                  icon={<Receipt className="w-7 h-7" />}
+                  icon={<Receipt className="w-10 h-10" weight="duotone" />}
                   title="No orders yet"
                   message="Once you place an order it will show up here, and you can follow it until it arrives."
                   action={<Button to="/products">Start shopping</Button>}
@@ -363,8 +363,7 @@ const OrderTracking = () => {
                   variants={gridContainer}
                   initial="initial"
                   animate="animate"
-                  /* The last row's hairline would sit alone above the nav. */
-                  className="[&>button:last-child]:border-b-0"
+                  className="space-y-3"
                 >
                   {orders.map((order) => (
                     <OrderRow

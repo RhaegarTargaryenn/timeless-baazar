@@ -5,6 +5,7 @@ import { Plus, Search, Eye, EyeOff, Pencil, Check, X, Loader2, PackageX } from '
 import toast from 'react-hot-toast';
 
 import { api, formatRupees, paiseToRupees, rupeesToPaise } from '../../lib/api';
+import { expireCatalogue } from '../../lib/catalogue';
 import { haptic } from '../../lib/haptics';
 import { spring, gridContainer, gridItem } from '../../lib/motion';
 import {
@@ -65,6 +66,7 @@ const PriceCell = ({ product, variant, onSaved }) => {
         })),
       });
 
+      expireCatalogue();
       toast.success(`${product.name} — ${variant.label} is now ${formatRupees(paise)}`);
       onSaved(updated);
       setEditing(false);
@@ -145,6 +147,7 @@ const useProductVisibility = (product, onChanged) => {
     try {
       const next = !product.isActive;
       await api.patch(`/products/${product._id}/visibility`, { isActive: next });
+      expireCatalogue();
       toast.success(next ? `${product.name} is now on the shop` : `${product.name} hidden`);
       onChanged({ ...product, isActive: next });
     } catch (error) {

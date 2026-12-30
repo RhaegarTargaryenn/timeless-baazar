@@ -14,7 +14,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   
   <!-- PWA Meta Tags -->
-  <meta name="theme-color" content="#16A34A" />
+  <meta name="theme-color" content="#FFC83D" />
   <meta name="description" content="Premium quality groceries delivered with care. Fresh from farm to your doorstep." />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -30,17 +30,15 @@
     CSS, which is most of what turns a visible flash of fallback text into no
     flash at all.
 
-    Only the two faces every screen needs. The Latin Extended and Devanagari
-    files are deliberately NOT preloaded -- their `unicode-range` lets the
-    browser skip them entirely unless the page actually paints one of their
-    characters, and preloading would throw that away.
+    Latin and Devanagari only: every product shows both names, and the rupee
+    sign lives in the Devanagari file. Latin Extended stays lazy.
 
     `crossorigin` is required even though these are same-origin: fonts are
     always fetched in CORS mode, and without it the preload is ignored and the
     file is downloaded a second time.
   -->
-  <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="preload" href="/fonts/inter-rupee.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/anek-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/anek-devanagari.woff2" as="font" type="font/woff2" crossorigin />
 
   <!-- Manifest -->
   <link rel="manifest" href="/manifest.json" />

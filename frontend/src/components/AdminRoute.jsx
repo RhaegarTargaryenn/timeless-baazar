@@ -48,7 +48,7 @@ const AdminRoute = ({ children }) => {
           </p>
           <Link
             to="/"
-            className="inline-block w-full py-3 bg-brand-600 text-white font-bold rounded-full shadow-brand"
+            className="inline-block w-full py-3 bg-brand-600 text-white font-semibold rounded-card"
           >
             Back to shop
           </Link>

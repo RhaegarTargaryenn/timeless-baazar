@@ -8,20 +8,24 @@ import AdminRoute from './components/AdminRoute';
 import Header from './components/Header';
 import PWAInstallPrompt from './components/PWAInstallPrompt';
 import BottomNav from './components/BottomNav';
+import CartBar from './components/CartBar';
 import { cx, PageSkeleton } from './components/ui';
 import { IconContext } from './components/icons';
+import { fetchCatalogue } from './lib/catalogue';
 import { warmUpApi } from './lib/api';
+import {
+  Account,
+  AccountAddresses,
+  Cart,
+  Checkout,
+  Home,
+  Login,
+  OrderTracking,
+  preloadPages,
+  Products,
+  Signup,
+} from './lib/pages';
 import './App.css';
-
-const Home = lazy(() => import('./pages/Home'));
-const Products = lazy(() => import('./pages/Products'));
-const Cart = lazy(() => import('./pages/Cart'));
-const Checkout = lazy(() => import('./pages/Checkout'));
-const OrderTracking = lazy(() => import('./pages/OrderTracking'));
-const Login = lazy(() => import('./pages/Login'));
-const Signup = lazy(() => import('./pages/Signup'));
-const Account = lazy(() => import('./pages/Account'));
-const AccountAddresses = lazy(() => import('./pages/AccountAddresses'));
 
 // The admin panel ships as its own chunk: customers never download it, and it
 // lives in this app rather than a separate one so the API client, auth and
@@ -32,6 +36,9 @@ const AdminOrders = lazy(() => import('./pages/admin/AdminOrders'));
 const AdminProducts = lazy(() => import('./pages/admin/AdminProducts'));
 const AdminProductForm = lazy(() => import('./pages/admin/AdminProductForm'));
 const AdminCoupons = lazy(() => import('./pages/admin/AdminCoupons'));
+
+// Ask for the shop while its screen is still downloading, not after.
+if (['/', '/products'].includes(window.location.pathname)) fetchCatalogue().catch(() => {});
 
 /**
  * Shown while a lazily-loaded route chunk is in flight. On a good connection
@@ -61,6 +68,8 @@ const OWN_HEADER = [
   '/track-order',
   '/account',
   '/account/addresses',
+  '/login',
+  '/signup',
 ];
 
 /**
@@ -81,6 +90,9 @@ const OWN_HEADER = [
  */
 const NO_NAV = ['/checkout', '/login', '/signup'];
 
+/** Where shopping happens, so where the running total and install nudge belong. */
+const SHELVES = ['/', '/products'];
+
 const StorefrontShell = ({ children }) => {
   const { pathname } = useLocation();
   const ownHeader = OWN_HEADER.includes(pathname);
@@ -89,22 +101,22 @@ const StorefrontShell = ({ children }) => {
   return (
     <div className="flex flex-col min-h-screen">
       <Header className={ownHeader ? 'hidden sm:block' : undefined} />
-      {/*
-        The screens are drawn for a 375px phone. Left to run full width they
-        stretch a 51px search field across a 27" monitor, so the column is
-        capped at the header's own width and centred; `pb` keeps the last row
-        clear of the floating nav on phones.
-      */}
+      {/* Every screen paints its colour edge to edge and caps its own column. */}
       <main
         className={cx(
-          'flex-grow w-full max-w-7xl mx-auto',
+          'flex-grow w-full',
           !ownHeader && 'pb-28 sm:pb-0'
         )}
       >
         {children}
       </main>
+      {SHELVES.includes(pathname) && (
+        <>
+          <CartBar />
+          <PWAInstallPrompt />
+        </>
+      )}
       {showNav && <BottomNav />}
-      <PWAInstallPrompt />
     </div>
   );
 };
@@ -175,6 +187,7 @@ function App() {
   // Start Render's container booting the moment the app loads, rather than
   // when the customer first asks it for something. See warmUpApi.
   useEffect(warmUpApi, []);
+  useEffect(preloadPages, []);
 
   return (
     <IconContext.Provider value={ICON_DEFAULTS}>
@@ -215,7 +228,7 @@ function App() {
             */}
             <Toaster
               position="bottom-center"
-              containerStyle={{ bottom: 'calc(4.5rem + env(safe-area-inset-bottom) + 12px)' }}
+              containerStyle={{ bottom: 'calc(9.25rem + env(safe-area-inset-bottom))' }}
               toastOptions={{
                 duration: 2200,
                 style: {

@@ -1,16 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api } from '../lib/api';
-
-const CACHE_KEY = 'timeless-baazar-catalogue';
-const CACHE_VERSION = 1;
+import { catalogueIsFresh, fetchCatalogue, peekCatalogue } from '../lib/catalogue';
 
 /**
  * How long a cached catalogue is served before a refetch is forced.
  *
  * Long enough that a cold Render instance never leaves a customer staring at a
  * blank page, short enough that a price change reaches everyone quickly. The
- * cache is only a starting point: a fetch fires on every mount regardless, and
- * replaces what is shown as soon as it lands.
+ * cache is only a starting point: unless the API answered within the last minute,
+ * a fetch fires on mount and replaces what is shown as soon as it lands.
  */
 const MAX_AGE_MS = 10 * 60 * 1000;
 
@@ -47,32 +44,6 @@ const sleep = (ms, signal) =>
     );
   });
 
-const readCache = () => {
-  try {
-    const raw = localStorage.getItem(CACHE_KEY);
-    if (!raw) return null;
-
-    const cached = JSON.parse(raw);
-    if (cached.version !== CACHE_VERSION) return null;
-
-    return cached;
-  } catch {
-    // Private windows and cleared site data both land here. Not an error.
-    return null;
-  }
-};
-
-const writeCache = (products, categories) => {
-  try {
-    localStorage.setItem(
-      CACHE_KEY,
-      JSON.stringify({ version: CACHE_VERSION, at: Date.now(), products, categories })
-    );
-  } catch {
-    // Quota exceeded, or storage disabled. The app works without the cache.
-  }
-};
-
 /**
  * The catalogue, from the API, with a local cache in front of it.
  *
@@ -82,7 +53,8 @@ const writeCache = (products, categories) => {
  * catalogue immediately and it updates underneath them once the API answers.
  */
 export const useProducts = () => {
-  const cached = readCache();
+  // Read once per mount, not on every keystroke in the search box.
+  const [cached] = useState(peekCatalogue);
 
   const [products, setProducts] = useState(cached?.products ?? []);
   const [categories, setCategories] = useState(cached?.categories ?? []);
@@ -120,20 +92,17 @@ export const useProducts = () => {
     try {
       for (let attempt = 0; ; attempt += 1) {
         try {
-          const [productData, categoryData] = await Promise.all([
-            api.get('/products?limit=100', { signal }),
-            api.get('/categories', { signal }),
-          ]);
+          const data = await fetchCatalogue();
+          if (signal?.aborted) return;
 
-          setProducts(productData.products);
-          setCategories(categoryData.categories);
+          setProducts(data.products);
+          setCategories(data.categories);
           setIsStale(false);
           setWaking(false);
-          hasData.current = productData.products.length > 0;
-          writeCache(productData.products, categoryData.categories);
+          hasData.current = data.products.length > 0;
           return;
         } catch (err) {
-          if (err.name === 'AbortError') return;
+          if (signal?.aborted) return;
 
           // status 0 is the client's own "could not reach it" -- a sleeping
           // instance, or no connection. Either way, worth another try when
@@ -171,6 +140,7 @@ export const useProducts = () => {
   }, []);
 
   useEffect(() => {
+    if (catalogueIsFresh()) return undefined;
     const controller = new AbortController();
     load(controller.signal);
     return () => controller.abort();

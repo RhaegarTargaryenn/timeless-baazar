@@ -8,9 +8,14 @@ import {
 } from 'firebase/auth';
 import { auth } from '../firebase/config';
 import { motion } from 'framer-motion';
-import { Mail, LockClosed, Eye, EyeOff, ArrowLeft } from '../components/icons';
+import { Mail, LockClosed, Eye, EyeOff, ChevronLeft } from '../components/icons';
 import { FcGoogle } from 'react-icons/fc';
 import toast from 'react-hot-toast';
+
+import { BandButton } from '../components/PageHeader';
+import { Bowl } from '../components/ProductPhoto';
+import WordHero from '../components/WordHero';
+import { MOODS } from '../lib/moods';
 
 const Login = () => {
   const navigate = useNavigate();
@@ -90,57 +95,52 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen bg-forest flex items-center justify-center py-10 px-4">
-      <motion.div
-        initial={{ opacity: 0, y: 24 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4 }}
-        className="w-full max-w-sm"
-      >
-        {/* Brand */}
-        <div className="text-center mb-6">
-          <motion.div
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            transition={{ type: 'spring', stiffness: 260, damping: 20, delay: 0.15 }}
-            className="w-16 h-16 bg-brand-600 rounded-2xl flex items-center justify-center text-white text-xl font-extrabold shadow-brand mx-auto mb-4"
-          >
-            TB
-          </motion.div>
-          <h1 className="text-2xl font-extrabold text-white">Welcome Back</h1>
-          <p className="text-sm text-white/55 mt-1">
-            Sign in to continue shopping
-          </p>
-        </div>
-
-        <div className="bg-surface rounded-sheet shadow-lift">
-          <div className="p-6 space-y-4">
+    <WordHero
+      mood={MOODS.sun}
+      word="स्वागत"
+      action={
+        <BandButton label="Back to the shop" onClick={() => navigate('/')}>
+          <ChevronLeft className="w-5 h-5" />
+        </BandButton>
+      }
+      picture={
+        <span className="relative w-[190px]">
+          <span className="bowl-shadow" />
+          <Bowl src="/Products/Chana_Dal.jpg" large className="relative w-full h-auto" />
+        </span>
+      }
+      title="Welcome back"
+      subtitle="Sign in to continue shopping"
+    >
+      <div className="w-full max-w-sm mx-auto pb-10">
+        <div>
+          <div className="space-y-4">
             {/* Google is the primary path: one tap, no password, arrives verified */}
             <motion.button
               onClick={handleGoogleSignIn}
               disabled={loading}
               whileHover={{ scale: 1.01 }}
               whileTap={{ scale: 0.99 }}
-              className="w-full h-14 bg-surface-sunken border-2 border-line rounded-2xl flex items-center justify-center gap-3 hover:border-brand-400 transition-colors text-sm font-bold text-ink disabled:opacity-50"
+              className="w-full h-[60px] bg-surface-raised border border-line rounded-full flex items-center justify-center gap-3 hover:border-brand-400 transition-colors text-[17px] font-semibold text-ink disabled:opacity-50"
             >
               <FcGoogle className="w-5 h-5" /> Continue with Google
             </motion.button>
 
-            <p className="text-center text-xs text-ink-faint">
-              Fastest way in — no password to remember
+            <p className="text-center text-[14px] text-ink-muted">
+              No password to remember
             </p>
 
             {!showEmailForm ? (
               <>
                 <div className="flex items-center gap-3">
                   <div className="flex-1 h-px bg-line" />
-                  <span className="text-xs text-ink-faint">OR</span>
+                  <span className="text-[14px] text-ink-muted">or</span>
                   <div className="flex-1 h-px bg-line" />
                 </div>
 
                 <button
                   onClick={() => setShowEmailForm(true)}
-                  className="w-full py-3 text-sm font-semibold text-ink-muted hover:text-brand-600 transition-colors"
+                  className="w-full h-14 rounded-full bg-surface-sunken text-[16px] font-semibold text-ink hover:text-brand-600 transition-colors"
                 >
                   Sign in with email instead
                 </button>
@@ -149,24 +149,24 @@ const Login = () => {
               <>
                 <div className="flex items-center gap-3">
                   <div className="flex-1 h-px bg-line" />
-                  <span className="text-xs text-ink-faint">OR</span>
+                  <span className="text-[14px] text-ink-muted">or</span>
                   <div className="flex-1 h-px bg-line" />
                 </div>
 
                 <form onSubmit={handleEmailLogin} className="space-y-4">
                   <div>
-                    <label className="block text-xs font-semibold text-ink-muted mb-1.5">
+                    <label className="block text-[14px] font-semibold text-ink-muted mb-1.5">
                       Email
                     </label>
                     <div className="relative">
-                      <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-faint w-4 h-4" />
+                      <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted w-5 h-5" />
                       <input
                         type="email"
                         value={emailForm.email}
                         onChange={(e) => setEmailForm({ ...emailForm, email: e.target.value })}
                         required
                         autoComplete="email"
-                        className="w-full h-12 pl-10 pr-3 text-sm rounded-2xl bg-surface-sunken border border-line text-ink placeholder:text-ink-faint focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 outline-none transition-all"
+                        className="w-full h-[52px] pl-11 pr-3 text-[16px] rounded-2xl bg-surface-sunken border border-transparent text-ink placeholder:text-ink-faint focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 outline-none transition-all"
                         placeholder="you@example.com"
                       />
                     </div>
@@ -174,7 +174,7 @@ const Login = () => {
 
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className="text-xs font-semibold text-ink-muted">
+                      <label className="text-[14px] font-semibold text-ink-muted">
                         Password
                       </label>
                       <button
@@ -186,14 +186,14 @@ const Login = () => {
                       </button>
                     </div>
                     <div className="relative">
-                      <LockClosed className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-faint w-4 h-4" />
+                      <LockClosed className="absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-muted w-5 h-5" />
                       <input
                         type={showPassword ? 'text' : 'password'}
                         value={emailForm.password}
                         onChange={(e) => setEmailForm({ ...emailForm, password: e.target.value })}
                         required
                         autoComplete="current-password"
-                        className="w-full h-12 pl-10 pr-10 text-sm rounded-2xl bg-surface-sunken border border-line text-ink placeholder:text-ink-faint focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 outline-none transition-all"
+                        className="w-full h-[52px] pl-11 pr-10 text-[16px] rounded-2xl bg-surface-sunken border border-transparent text-ink placeholder:text-ink-faint focus:border-brand-500 focus:ring-2 focus:ring-brand-500/25 outline-none transition-all"
                         placeholder="••••••••"
                       />
                       <button
@@ -211,7 +211,7 @@ const Login = () => {
                     disabled={loading}
                     whileHover={{ scale: 1.01 }}
                     whileTap={{ scale: 0.99 }}
-                    className="w-full h-13 py-3.5 bg-brand-600 hover:bg-brand-700 text-white font-bold rounded-full shadow-brand transition-colors text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full h-[60px] bg-brand-600 hover:bg-brand-700 text-white text-[17px] font-semibold rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {loading ? (
                       <span className="flex items-center justify-center gap-2">
@@ -226,7 +226,7 @@ const Login = () => {
               </>
             )}
 
-            <p className="text-center text-sm text-ink-muted">
+            <p className="text-center text-[15px] text-ink-muted">
               No account?{' '}
               <Link
                 to="/signup"
@@ -238,17 +238,8 @@ const Login = () => {
             </p>
           </div>
         </div>
-
-        <div className="text-center mt-5">
-          <Link
-            to="/"
-            className="text-sm text-white/50 hover:text-white flex items-center justify-center gap-1"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" /> Back to Home
-          </Link>
-        </div>
-      </motion.div>
-    </div>
+      </div>
+    </WordHero>
   );
 };
 

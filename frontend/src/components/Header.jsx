@@ -72,10 +72,10 @@ const Header = ({ className }) => {
             than a clipped name.
           */}
           <Link to="/" className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 shrink-0 rounded-xl bg-brand-600 flex items-center justify-center text-white font-extrabold text-sm">
-              TB
-            </div>
-            <span className="font-extrabold text-ink tracking-tight truncate">
+            <span className="w-9 h-9 shrink-0 rounded-[10px] bg-brand-50 flex items-center justify-center">
+              <img src="/design/logo-carrot.svg" alt="" className="w-[21px] h-6" />
+            </span>
+            <span className="text-lg font-semibold text-ink tracking-tight truncate">
               Timeless Baazar
             </span>
           </Link>
@@ -116,7 +116,7 @@ const Header = ({ className }) => {
             )}
 
             {/* Cart lives in the bottom nav on phones; only needed here on wide screens */}
-            <Link to="/cart" className="hidden sm:block relative">
+            <Link to="/cart" data-cart-target className="hidden sm:block relative">
               <IconButton label="Cart" as="span">
                 <ShoppingBag className="w-5 h-5" />
                 {totalItems > 0 && (
@@ -149,7 +149,7 @@ const Header = ({ className }) => {
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search dal, rice, masala..."
+                placeholder="Search dal, chawal, atta"
                 className="w-full h-11 pl-11 pr-4 rounded-2xl bg-surface-sunken border border-line text-ink placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500"
               />
             </div>

@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
-import { motion } from 'framer-motion';
-import { MailCheck, RefreshCw } from './icons';
+import { useNavigate } from 'react-router-dom';
+import { ChevronLeft, MailCheck, RefreshCw } from './icons';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
+import { MOODS } from '../lib/moods';
+import { BandButton } from './PageHeader';
+import WordHero from './WordHero';
 
 /**
  * Shown in place of checkout when an email/password account has not confirmed
@@ -16,6 +19,7 @@ import { useAuth } from '../context/AuthContext';
  * Google accounts never reach this: Firebase reports them verified.
  */
 const VerifyEmailGate = () => {
+  const navigate = useNavigate();
   const { user, refreshUser, resendVerificationEmail } = useAuth();
   const [checking, setChecking] = useState(false);
   const [sending, setSending] = useState(false);
@@ -53,62 +57,50 @@ const VerifyEmailGate = () => {
   };
 
   return (
-    <div className="min-h-screen bg-forest flex items-center justify-center px-4 py-12">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-md bg-surface rounded-sheet shadow-lift p-8 text-center"
-      >
-        <div className="w-16 h-16 bg-brand-50 dark:bg-brand-950/40 rounded-2xl flex items-center justify-center mx-auto mb-5">
-          <MailCheck className="w-8 h-8 text-brand-600" />
-        </div>
-
-        <h1 className="text-xl font-extrabold text-ink mb-2">
-          Confirm your email to order
-        </h1>
-        <p className="text-sm text-ink-muted mb-1">
-          We need a working email to send your order confirmation.
+    <WordHero
+      mood={MOODS.sky}
+      word="बस एक कदम"
+      wordClassName="text-[clamp(52px,17vw,110px)]"
+      action={
+        <BandButton label="Go back" onClick={() => navigate(-1)}>
+          <ChevronLeft className="w-5 h-5" />
+        </BandButton>
+      }
+      picture={
+        <span className="mt-16 sm:mt-24 w-[104px] h-[104px] rounded-full bg-white flex items-center justify-center">
+          <MailCheck className="w-14 h-14" weight="duotone" />
+        </span>
+      }
+      title="Confirm your email"
+      subtitle={user?.email}
+    >
+      <div className="max-w-sm mx-auto pb-10 text-center">
+        <p className="text-[16px] leading-[23px] text-ink">
+          Open the link we sent you, then come back here. Your cart is saved.
         </p>
-        <p className="text-sm font-semibold text-ink bg-surface-sunken rounded-2xl px-4 py-3 my-4 break-all">
-          {user?.email}
+        <p className="mt-2 text-[15px] leading-[21px] text-ink-muted">
+          Not in your inbox? Look in Spam or Promotions.
         </p>
 
-        <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-xl p-4 text-left mb-6">
-          <p className="text-xs font-bold text-amber-800 dark:text-amber-300 mb-1">
-            Not in your inbox?
-          </p>
-          <p className="text-xs text-amber-700 dark:text-amber-400 leading-relaxed">
-            Check <span className="font-bold">Spam</span> or <span className="font-bold">Promotions</span>.
-            Mark it <span className="font-bold">Not Spam</span> so future emails arrive properly.
-          </p>
-        </div>
-
-        <div className="space-y-3">
-          <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.98 }}
-            onClick={handleRecheck}
-            disabled={checking}
-            className="w-full h-13 py-3.5 bg-brand-600 text-white font-bold rounded-full shadow-brand flex items-center justify-center gap-2 disabled:opacity-60"
-          >
-            <RefreshCw className={`w-4 h-4 ${checking ? 'animate-spin' : ''}`} />
-            {checking ? 'Checking...' : "I've verified — continue"}
-          </motion.button>
-
-          <button
-            onClick={handleResend}
-            disabled={sending}
-            className="w-full py-3 text-sm font-semibold text-brand-600 hover:bg-green-50 dark:hover:bg-green-900/20 rounded-2xl transition-colors disabled:opacity-60"
-          >
-            {sending ? 'Sending...' : 'Resend verification email'}
-          </button>
-        </div>
-
-        <p className="text-xs text-ink-faint mt-6">
-          Your cart is saved — nothing is lost.
-        </p>
-      </motion.div>
-    </div>
+        <button
+          type="button"
+          onClick={handleRecheck}
+          disabled={checking}
+          className="press mt-6 w-full h-[60px] rounded-full bg-brand-600 text-white text-[17px] font-semibold flex items-center justify-center gap-2 disabled:opacity-60"
+        >
+          {checking && <RefreshCw className="w-5 h-5 animate-spin" />}
+          {checking ? 'Checking...' : 'I have confirmed it'}
+        </button>
+        <button
+          type="button"
+          onClick={handleResend}
+          disabled={sending}
+          className="press mt-3 w-full h-14 rounded-full bg-surface-sunken text-ink text-[16px] font-semibold disabled:opacity-60"
+        >
+          {sending ? 'Sending...' : 'Send the email again'}
+        </button>
+      </div>
+    </WordHero>
   );
 };
 

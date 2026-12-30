@@ -2,12 +2,13 @@ import React from 'react';
 import { motion } from 'framer-motion';
 
 import { EASE, spring, tap } from '../lib/motion';
+import { MOODS } from '../lib/moods';
 
 /**
  * The order confirmation, from the Figma source (node `1:1820`).
  *
  * A pale wash of colour behind a green tick and a scatter of confetti, then the
- * headline, a line of reassurance, and two actions: Track Order in brand green
+ * headline, a line of reassurance, and two actions: Track my order in brand green
  * and a plain Back to home beneath it.
  *
  * The background in the design is a photograph under a 45px blur. It is drawn
@@ -29,12 +30,12 @@ import { EASE, spring, tap } from '../lib/motion';
  * interchangeable.
  */
 const DOTS = [
-  { cx: 132.607, cy: 8.30033, r: 8.30033, fill: '#53B175' },
+  { cx: 132.607, cy: 8.30033, r: 8.30033, fill: '#0C783D' },
   { cx: 156.173, cy: 22.3101, r: 4.38348, fill: '#F3603F' },
   { cx: 252.925, cy: 112.7, r: 7.07962, stroke: '#C05EFD' },
   { cx: 59.5592, cy: 86.6854, r: 7.18199, stroke: '#F7B23B' },
-  { cx: 77.2041, cy: 207.816, r: 7.94695, stroke: '#53B175' },
-  { cx: 157.7035, cy: 224.03543, r: 4.03543, fill: '#53B175' },
+  { cx: 77.2041, cy: 207.816, r: 7.94695, stroke: '#0C783D' },
+  { cx: 157.7035, cy: 224.03543, r: 4.03543, fill: '#0C783D' },
   { cx: 181.271, cy: 232.727, r: 7.57962, fill: '#637BFE' },
 ];
 
@@ -152,7 +153,7 @@ const OrderAcceptedArt = () => (
       transition={{ ...spring.sheet, delay: 0.08 }}
       style={FROM_CENTRE}
     >
-      <circle cx="158.82" cy="116.831" r="79.0761" fill="#53B175" />
+      <circle cx="158.82" cy="116.831" r="79.0761" fill="#0C783D" />
       <g filter="url(#order-accepted-ring-shadow)">
         <circle
           cx="158.82"
@@ -178,44 +179,36 @@ const OrderAcceptedArt = () => (
 );
 
 const OrderAccepted = ({ orderNumber, onTrack, onHome }) => (
-  <div className="relative min-h-screen bg-surface overflow-hidden flex flex-col">
-    {/*
-      The design's blurred backdrop, as gradients. Kept very pale so the ink on
-      top stays at full contrast.
-    */}
-    <div
-      aria-hidden="true"
-      className="absolute inset-0 pointer-events-none opacity-70 dark:opacity-25"
-      style={{
-        backgroundImage: [
-          'radial-gradient(52% 34% at 12% 6%, rgba(248,164,76,0.28), transparent 70%)',
-          'radial-gradient(46% 30% at 88% 14%, rgba(215,59,119,0.20), transparent 70%)',
-          'radial-gradient(60% 36% at 76% 52%, rgba(83,177,117,0.22), transparent 72%)',
-          'radial-gradient(54% 32% at 8% 62%, rgba(131,106,246,0.18), transparent 72%)',
-          'radial-gradient(70% 40% at 50% 100%, rgba(183,223,245,0.30), transparent 74%)',
-        ].join(','),
-      }}
-    />
-
-    <div className="relative flex-1 flex flex-col items-center justify-center px-[25px] pt-16">
+  <div
+    style={{ backgroundColor: MOODS.mint }}
+    className="relative min-h-[100dvh] overflow-hidden flex flex-col text-[#1d2419]"
+  >
+    <div className="relative flex-1 flex flex-col items-center justify-center px-4 pt-8">
+      <p
+        lang="hi"
+        aria-hidden="true"
+        className="mb-2 whitespace-nowrap font-extrabold text-white leading-[1.3] text-[clamp(64px,22vw,140px)]"
+      >
+        धन्यवाद
+      </p>
       <OrderAcceptedArt />
 
       <motion.h1
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.3, duration: 0.4, ease: EASE }}
-        className="mt-12 text-center text-[28px] font-semibold text-ink leading-tight"
+        className="mt-8 text-center text-[30px] font-bold !text-[#1d2419] leading-[34px]"
       >
-        Your Order has been accepted
+        Your order is with the shop
       </motion.h1>
 
       <motion.p
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         transition={{ delay: 0.4 }}
-        className="mt-4 max-w-[290px] text-center text-[16px] leading-[21px] text-ink-muted"
+        className="mt-4 max-w-[290px] text-center text-[16px] leading-[22px]"
       >
-        Your items have been placed and are on their way to being processed.
+        They are putting it together now. Pay in cash when it arrives.
       </motion.p>
 
       {/*
@@ -227,9 +220,9 @@ const OrderAccepted = ({ orderNumber, onTrack, onHome }) => (
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ delay: 0.48 }}
-          className="mt-5 text-center text-[13px] text-ink-faint"
+          className="mt-4 text-center text-[16px]"
         >
-          Order <span className="font-semibold text-ink tracking-wide">{orderNumber}</span>
+          Order <span className="font-bold">{orderNumber}</span>
         </motion.p>
       )}
     </div>
@@ -238,20 +231,20 @@ const OrderAccepted = ({ orderNumber, onTrack, onHome }) => (
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.5, duration: 0.4, ease: EASE }}
-      className="relative px-[25px] pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+      className="relative w-full max-w-3xl mx-auto rounded-t-[32px] bg-surface px-4 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
     >
       <motion.button
         whileTap={tap}
         onClick={onTrack}
-        className="w-full h-[67px] rounded-[19px] bg-brand-600 text-[#FFF9FF] text-[18px] font-semibold"
+        className="w-full h-14 rounded-full bg-brand-600 text-white text-[18px] font-semibold"
       >
-        Track Order
+        Track my order
       </motion.button>
 
       <motion.button
         whileTap={tap}
         onClick={onHome}
-        className="w-full h-[67px] rounded-[19px] text-ink text-[18px] font-semibold"
+        className="w-full h-14 rounded-card text-ink text-[18px] font-semibold"
       >
         Back to home
       </motion.button>

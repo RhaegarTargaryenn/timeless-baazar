@@ -37,8 +37,8 @@ const getAuthHeader = async () => {
   }
 };
 
-const request = async (path, { method = 'GET', body, signal } = {}) => {
-  const authHeader = await getAuthHeader();
+const request = async (path, { method = 'GET', body, signal, auth: withAuth = true } = {}) => {
+  const authHeader = withAuth ? await getAuthHeader() : {};
 
   let response;
   try {

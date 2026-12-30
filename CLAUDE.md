@@ -84,13 +84,10 @@ Phases 0-4 are done. The storefront and the admin panel at `/admin` both run off
 the Express API in `backend/`, backed by MongoDB Atlas. **Firestore is gone** --
 Firebase is Auth only.
 
-Phase 5 (the mobile-first UI rebuild) is **in progress**, and the reference
-changed on 2026-08-26: it is now a Figma file, not the screen recording --
-`Gf926spsJxPbdHA5hkJIyc`, node `1:45`. White throughout, one green accent, no
-dark header. Home, Explore, the category grid, product detail, Cart, the
-order-accepted screen, Account and the shared components are converted.
-Checkout's own steps, Orders, Login and Signup still render the old forest
-header and clash. See `docs/PROJECT_LOG.md`.
+Phase 5 (the mobile-first UI rebuild) is **in progress**. The 2026-12-30 redesign
+on `feature/home-redesign` replaced the Figma look: cut-out bowls on coloured
+tiles, and a Home you swipe through one department at a time while the whole
+screen takes that department's colour. See `docs/PROJECT_LOG.md`.
 
 Running locally needs both: `cd frontend && npm run dev`, and
 `cd backend && npm run dev`.
@@ -101,13 +98,20 @@ Without the API the shop renders empty.
 - Money is **integer paise** everywhere server-side and across the API. Convert
   to rupees only for display, via `formatRupees` in `src/lib/api.js`.
 - **Fonts are self-hosted in `frontend/public/fonts/`. Never add a Google Fonts
-  `@import` or `<link>` back.** Inter (Latin) + Noto Sans Devanagari (the Hindi
-  product names -- all 71 have one, and Inter has no Devanagari), both variable
-  across 100-900, all gated by `unicode-range` so only ~49 kB loads on a typical
-  page. ₹ (U+20B9) lives in its own 2.3 kB file because Google's subsetting puts
-  it in Latin Extended, and it appears on every screen. Regeneration commands
-  are in `public/fonts/README.md`. Adding a font file means bumping `CACHE_NAME`
-  in `public/service-worker.js`.
+  `@import` or `<link>` back.** One family, Anek Devanagari, covers
+  English and Hindi. Details are in `public/fonts/README.md`. Changing a font
+  file means bumping `CACHE_NAME` in `public/service-worker.js`.
+- **Product photos go through `src/components/ProductPhoto.jsx`.** Bundled photos
+  use the cut-outs in `public/Products/cut/`; anything else is shown whole. After
+  adding a `.jpg` to `public/Products/`, run `python scripts/make-cutouts.py <name>`
+  in `frontend/`. It also writes the tile colour to `src/lib/productTiles.json`.
+- Department labels, colours, hero photos and search words live in
+  `src/lib/categories.js`.
+- On Home, `position` (a motion value) drives the bowls and the colour. Record the
+  drag start in `onPointerDown`: Motion calls `onPanStart` after the first `onPan`.
+- `src/components/reactbits/` is third-party (React Bits, MIT + Commons Clause).
+  Keep its LICENSE file.
+- Festival banners in `Home.jsx` carry `from`/`until` dates and hide outside them.
 - Colours come from the semantic tokens only: `surface`, `surface-raised`,
   `surface-sunken`, `line`, `ink`, `ink-muted`, `ink-faint`, `brand`, `forest`,
   `coral`, `cream`. No `gray-*` or `green-*` utilities remain in `src` -- do not
@@ -142,8 +146,5 @@ Without the API the shop renders empty.
 - **Icons do not come from Figma.** Exporting glyphs from the design file was
   tried and reverted. Artwork (the carrot mark, the banner) still comes from the
   file.
-- Category tile colours come from `src/lib/categoryTints.js`, shared by Home and
-  Explore. Do not hardcode a tint in either.
-- `ForestHeader` and `ScallopedSeam` belong to the abandoned design. Do not
-  reach for them on a screen you are converting -- delete them once the last
-  screen is off them.
+- `ForestHeader`, `ScallopedSeam` and `lib/categoryTints.js` belong to abandoned
+  designs and nothing imports them. Do not use them; they can be deleted.

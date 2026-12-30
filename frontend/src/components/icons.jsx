@@ -31,6 +31,9 @@
  * the design it was matched to. Pass `weight="regular"` on the large,
  * decorative ones and `weight="fill"` where something is selected or active.
  *
+ * `duotone` is for the large ones on a coloured tile, where the soft second tone
+ * picks up the tile's colour.
+ *
  * Sizing still works through Tailwind's `w-*` / `h-*`: Phosphor renders a plain
  * `<svg>` and the CSS wins over its own width/height attributes.
  */
@@ -39,11 +42,13 @@ export {
   // ── Navigation and chrome ────────────────────────────────────────────────
   Storefront as Store,
   SquaresFour as LayoutGrid,
-  ShoppingCart,
-  ShoppingBag,
+  /** The cart is a basket: rounder, and what people carry in a shop like this. */
+  Basket as ShoppingCart,
+  Basket as ShoppingBag,
   Receipt,
   User,
-  House as Home,
+  HouseSimple as Home,
+  Compass,
 
   // ── Direction ────────────────────────────────────────────────────────────
   // Phosphor draws "chevron" as Caret. Its own `CaretLine*` are the ones with

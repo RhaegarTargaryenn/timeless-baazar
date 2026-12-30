@@ -4,6 +4,7 @@ import { ArrowLeft, Trash2, Plus, X, Loader2 } from '../../components/icons';
 import toast from 'react-hot-toast';
 
 import { api, paiseToRupees, rupeesToPaise } from '../../lib/api';
+import { expireCatalogue } from '../../lib/catalogue';
 
 const slugify = (value) =>
   value
@@ -160,6 +161,7 @@ const AdminProductForm = () => {
         await api.patch(`/products/${id}`, payload);
         toast.success('Saved');
       }
+      expireCatalogue();
       navigate('/admin/products');
     } catch (error) {
       // The API returns per-field details on a 400 — surface them next to the
@@ -186,6 +188,7 @@ const AdminProductForm = () => {
     try {
       await api.delete(`/products/${id}`);
       toast.success(`${form.name} deleted`);
+      expireCatalogue();
       navigate('/admin/products');
     } catch (error) {
       toast.error(error.message);

@@ -2,11 +2,15 @@ import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Download } from './icons';
 
+import useCartStore from '../store/cartStore';
 import { usePwaInstall } from '../lib/pwaInstall';
 import { EASE, tap } from '../lib/motion';
 
 /**
  * The unprompted nudge to install the app.
+ *
+ * It waits for the first item in the cart: asked on arrival, it covered the
+ * very products the customer had come to see.
  *
  * It appears at most once per browser: dismissing or installing writes
  * `pwa-prompt-seen`, and nothing clears it. That is deliberate -- a storefront
@@ -22,9 +26,10 @@ const SEEN_KEY = 'pwa-prompt-seen';
 const PWAInstallPrompt = () => {
   const { canInstall, isInstalled, promptInstall } = usePwaInstall();
   const [show, setShow] = useState(false);
+  const hasItems = useCartStore((state) => state.items.length > 0);
 
   useEffect(() => {
-    if (!canInstall || isInstalled) return undefined;
+    if (!canInstall || isInstalled || !hasItems) return undefined;
 
     let seen = false;
     try {
@@ -37,7 +42,7 @@ const PWAInstallPrompt = () => {
     // Let the page settle before covering part of it.
     const timer = setTimeout(() => setShow(true), 3000);
     return () => clearTimeout(timer);
-  }, [canInstall, isInstalled]);
+  }, [canInstall, isInstalled, hasItems]);
 
   const close = () => {
     setShow(false);
@@ -63,49 +68,28 @@ const PWAInstallPrompt = () => {
           transition={{ duration: 0.28, ease: EASE }}
           role="dialog"
           aria-label="Install Timeless Baazar"
-          className="fixed inset-x-4 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[360px] z-50"
+          className="fixed inset-x-3 bottom-[calc(9.25rem+env(safe-area-inset-bottom))] sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[380px] z-30 rounded-card bg-surface-raised border border-line shadow-lift p-3 flex items-center gap-3"
         >
-          <div className="rounded-[19px] bg-surface-raised border border-line shadow-xl p-5">
-            <div className="flex items-start gap-4">
-              <span className="w-12 h-12 shrink-0 rounded-[16px] bg-brand-50 flex items-center justify-center">
-                <Download className="w-6 h-6 text-brand-600" />
-              </span>
-
-              <div className="min-w-0 flex-1">
-                <h2 className="text-[17px] font-bold text-ink">Install Timeless Baazar</h2>
-                <p className="mt-1 text-[14px] leading-[20px] text-ink-muted">
-                  Add the shop to your home screen — it opens straight to the shelves, no
-                  browser in the way.
-                </p>
-              </div>
-
-              <motion.button
-                whileTap={tap}
-                onClick={close}
-                aria-label="Not now"
-                className="p-1 -m-1 shrink-0 text-ink-faint"
-              >
-                <X className="w-5 h-5" />
-              </motion.button>
-            </div>
-
-            <div className="flex gap-3 mt-5">
-              <motion.button
-                whileTap={tap}
-                onClick={handleInstall}
-                className="flex-1 h-[52px] rounded-[19px] bg-brand-600 text-white text-[16px] font-semibold"
-              >
-                Install
-              </motion.button>
-              <motion.button
-                whileTap={tap}
-                onClick={close}
-                className="h-[52px] px-5 rounded-[19px] bg-surface-sunken text-ink text-[16px] font-semibold"
-              >
-                Later
-              </motion.button>
-            </div>
-          </div>
+          <Download className="w-5 h-5 shrink-0 text-brand-600 dark:text-brand-400" />
+          <p className="flex-1 min-w-0 text-[14px] leading-[18px] text-ink">
+            Keep the shop on your home screen
+          </p>
+          <motion.button
+            type="button"
+            whileTap={tap}
+            onClick={handleInstall}
+            className="h-10 px-4 rounded-[10px] bg-brand-600 text-white text-[14px] font-semibold"
+          >
+            Install
+          </motion.button>
+          <button
+            type="button"
+            onClick={close}
+            aria-label="Not now"
+            className="w-10 h-10 -mr-2 -ml-2 shrink-0 flex items-center justify-center text-ink-muted"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </motion.div>
       )}
     </AnimatePresence>

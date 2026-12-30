@@ -18,35 +18,26 @@ export default {
     extend: {
       colors: {
         /**
-         * Brand green. 600 is the action colour; 500 is for gradients.
-         *
-         * 600 is the Nectar green `#53B175` from the Figma source, so every
-         * existing `bg-brand-600` picks the design's action colour up without
-         * being touched. The rest of the scale is derived around it.
+         * Leaf green. 600 is the action colour: white on it is 9:1, where the
+         * old #53B175 managed 2.65:1. 500-800 are CSS variables so the dark
+         * theme can lift them.
          */
         brand: {
-          50: '#F3FAF6',
-          100: '#E3F4EA',
-          200: '#C7E9D5',
-          300: '#9DD8B7',
-          400: '#74C495',
-          500: '#5FBA83',
-          600: '#53B175',
-          700: '#45945F',
-          800: '#38754C',
-          900: '#2C5B3C',
+          50: '#F0F6F1',
+          100: '#DEECE1',
+          200: '#BDD9C4',
+          300: '#8DBD9A',
+          400: '#6BB383',
+          500: 'rgb(var(--brand-500) / <alpha-value>)',
+          600: 'rgb(var(--brand-600) / <alpha-value>)',
+          700: 'rgb(var(--brand-700) / <alpha-value>)',
+          800: 'rgb(var(--brand-800) / <alpha-value>)',
+          900: '#0B2D17',
+          950: '#0B2D17',
         },
 
-        /**
-         * The dark forest green the header and the floating nav are painted in.
-         * It is the app's signature -- the white content sits on it like a
-         * sheet, with a curved seam between the two.
-         */
-        forest: {
-          DEFAULT: '#0D3B2C',
-          light: '#14513C',
-          dark: '#08291E',
-        },
+        /** The coloured band Home's header and the admin bar are painted in. */
+        forest: 'rgb(var(--band) / <alpha-value>)',
 
         /** "See more" links and sale flashes. Warm, so it reads as a nudge. */
         coral: '#E5484D',
@@ -64,29 +55,16 @@ export default {
         'ink-faint': 'rgb(var(--ink-faint) / <alpha-value>)',
       },
 
-      /**
-       * Inter for Latin, Noto Sans Devanagari for the Hindi product names, then
-       * the metric-matched fallback. Font fallback is resolved per character,
-       * so a name like "Arhar Dal / अरहर दाल" takes each half from the face
-       * that actually has the glyphs.
-       */
+      /** One family for Latin and Hindi; see index.css. */
       fontFamily: {
-        sans: [
-          'Inter',
-          'Noto Sans Devanagari',
-          'Inter Fallback',
-          '-apple-system',
-          'BlinkMacSystemFont',
-          'system-ui',
-          'sans-serif',
-        ],
+        sans: ['Anek Devanagari', 'Anek Fallback', 'system-ui', 'sans-serif'],
       },
 
       // A grocery app reads as friendly through roundness more than colour.
       borderRadius: {
-        // 18px -- the radius every card, tile and banner in the design uses.
-        card: '1.125rem',
+        card: '0.875rem',
         sheet: '1.75rem',
+        tile: '1.5rem',
         // The seam where white content meets the forest header.
         seam: '2rem',
       },
@@ -130,9 +108,9 @@ export default {
         // rather than merely coloured. Tinted with the button's own green:
         // a neutral shadow under a saturated fill reads as dirt on the page.
         brand:
-          '0 1px 2px rgb(56 117 76 / 0.24), ' +
-          '0 4px 10px -2px rgb(83 177 117 / 0.32), ' +
-          '0 12px 24px -8px rgb(83 177 117 / 0.36)',
+          '0 1px 2px rgb(18 68 37 / 0.20), ' +
+          '0 4px 10px -2px rgb(23 83 45 / 0.16), ' +
+          '0 12px 24px -8px rgb(23 83 45 / 0.16)',
 
         // The floating nav pill needs to read as hovering over the page, so its
         // ambient layer is wider and heavier than a card's -- distance from the

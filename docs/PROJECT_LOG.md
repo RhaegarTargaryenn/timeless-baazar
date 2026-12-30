@@ -3,7 +3,7 @@
 Running log of the rebuild. **Read this first in a new session.**
 Update it at the end of every phase.
 
-Last updated: 2026-09-03
+Last updated: 2026-12-30
 
 ---
 
@@ -1532,9 +1532,8 @@ cd backend  && npm run dev   # API on :4000 -- without it the shop is empty
 2. **Cloudinary image upload.** The admin form still takes an image *path*, so
    the client cannot add a product photographed on their phone. The last gap
    stopping the panel from being genuinely self-serve.
-3. **Checkout is the last screen on `ForestHeader`.** Everything else is
-   converted. Once it is done, `ForestHeader.jsx` and `ScallopedSeam.jsx` are
-   dead and can be deleted.
+3. `ForestHeader.jsx`, `ScallopedSeam.jsx` and `lib/categoryTints.js` are dead
+   since 2026-12-30 and can be deleted.
 4. **A short written guide for the client.**
 
 (The Render keep-alive that stood here is done -- see the 2026-08-31 entry.)
@@ -1555,6 +1554,29 @@ Login and Signup are all off the forest header.
 - `frontend/src/data/products.js` is dead except as the seed's source. Leave it.
 - `frontend/src/utils/helpers.js` and `orderNotification.js` are largely unused
   now.
+
+---
+
+## 2026-12-30 -- storefront redesign (branch `feature/home-redesign`)
+
+The shop looked unfinished next to Blinkit and Zepto: four products on Home, no
+search there, white-on-light-green text, and an install popup over the products.
+
+A first version (dark green band, three-across grid) was rejected as ugly; only
+its font stayed. What is there now:
+
+- Font: Anek Devanagari for both scripts, replacing Inter + Noto.
+- Every bundled photo cut out of its background, on a tile coloured from the food.
+- Home: swipe or tap between departments; the bowl, the Hindi word and the screen
+  colour all follow the finger. The cheapest item leads each shelf.
+- Adding sends the bowl flying into the cart bar, where the total rolls.
+- Product sheet: opens from the tapped bowl, drags down to close, and the bowl
+  shrinks for 500 g.
+- Explore, Cart, Checkout, Login and Signup match. The install prompt waits for
+  the first item. The Janmashtami banner only shows on its dates.
+
+The name is "Baazar". Ask the client whether Arhar Dal at 500 g for 70 rupees and
+1 kg for 150 is intended.
 
 ---
 
@@ -1584,3 +1606,24 @@ npm install
 cp .env.example .env    # Mongo URI, Firebase service account, ADMIN_UIDS
 npm run dev             # API on :4000
 ```
+
+## Redesign, every other screen (2026-12-30)
+
+Not deployed.
+
+- Each screen now wears one colour from `lib/moods.js` through `PageHeader` (`mood`), ending in a white rounded lip. `lib/useThemeColor.js` paints the phone's status bar to match.
+- `WordHero.jsx` is Home's big Hindi word for quieter screens: Account, Login, Signup, email check. Order accepted has its own.
+- Orders show the bowls that were in them. Checkout's total does too.
+- Icons: basket, compass and parcel in the nav; `duotone` on coloured tiles, `fill` for the selected tab. All still through `icons.jsx`.
+- Account gained a dark mode switch: the only toggle was in the desktop header.
+- The admin panel only picks up the new icons and button shapes.
+
+## Cut-outs redone and the app made quicker (2026-12-30)
+
+Not deployed.
+
+- 31 of the 71 cut-outs had lost or broken bowls. `make-cutouts.py` now asks SAM (small, quantised) for the bowl and keeps IS-Net for the food. BiRefNet was better still but needs about 18 GB of memory.
+- Raise `CUT_VERSION` in `ProductPhoto.jsx` whenever a cut-out changes: phones keep them for a year (`netlify.toml`).
+- `lib/catalogue.js`: one product load shared by Home and Explore, repeated only after a minute. Admin edits call `expireCatalogue()`.
+- `lib/pages.js`: the other customer screens download quietly after the first opens.
+- Not done: a cache header on the API, and paid Render hosting.
