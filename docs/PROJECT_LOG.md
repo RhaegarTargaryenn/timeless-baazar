@@ -1702,3 +1702,6 @@ kept in `.claude/skills`, not in git).
   offer's last day now runs to 11:59 pm; it used to end at 5:30 that morning.
 - Amounts of a thousand and more now have a comma everywhere.
 - Tested with made-up orders only; nothing was saved to the live shop.
+
+- **Home on a phone**: "Delhi NCR" at the top is replaced by dark mode and
+  account buttons, as on the admin Home.

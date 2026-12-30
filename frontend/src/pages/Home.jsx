@@ -1,14 +1,16 @@
 import React, { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { animate, motion, useMotionValue, useTransform } from 'framer-motion';
 
 import { useProducts } from '../hooks/useProducts';
 import DepartmentStage from '../components/DepartmentStage';
+import { BandButton } from '../components/PageHeader';
 import ProductCard, { PRODUCT_GRID, ProductCardSkeleton } from '../components/ProductCard';
 import { Bowl } from '../components/ProductPhoto';
 import SearchField from '../components/SearchField';
-import { Phone, MapPin, SearchX, WifiOff } from '../components/icons';
+import { Moon, Phone, SearchX, Sun, User, WifiOff } from '../components/icons';
 import { Button, EmptyState, WakingNotice, cx } from '../components/ui';
+import { useTheme } from '../context/ThemeContext';
 import { describeCategory, searchProducts } from '../lib/categories';
 import { haptic } from '../lib/haptics';
 import { EASE, spring } from '../lib/motion';
@@ -166,6 +168,8 @@ const Results = memo(({ products }) => (
 Results.displayName = 'Results';
 
 const Home = () => {
+  const navigate = useNavigate();
+  const { isDark, toggleTheme } = useTheme();
   const { products, categories, loading, error, waking, reload } = useProducts();
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState('');
@@ -275,12 +279,19 @@ const Home = () => {
         className="pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-14 text-[#1d2419]"
       >
         <div className="max-w-7xl mx-auto px-4">
-          <div className="sm:hidden h-10 mb-3 flex items-center justify-between gap-3">
-            <h1 className="min-w-0 truncate text-[23px] font-bold">Timeless Baazar</h1>
-            <p className="shrink-0 flex items-center gap-1 text-[15px] font-medium">
-              <MapPin className="w-[18px] h-[18px]" />
-              Delhi NCR
-            </p>
+          <div className="sm:hidden h-11 mb-2 flex items-center justify-between gap-3">
+            <h1 className="min-w-0 truncate text-[23px] font-bold !text-[#1d2419]">Timeless Baazar</h1>
+            <div className="flex gap-2">
+              <BandButton
+                label={isDark ? 'Light mode' : 'Dark mode'}
+                onClick={(event) => toggleTheme(event.currentTarget)}
+              >
+                {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+              </BandButton>
+              <BandButton label="Account" onClick={() => navigate('/account')}>
+                <User className="w-5 h-5" />
+              </BandButton>
+            </div>
           </div>
           <div className="sm:max-w-xl sm:mx-auto sm:pt-3">
             <SearchField value={query} onChange={setQuery} />
