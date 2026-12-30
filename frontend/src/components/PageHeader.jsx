@@ -33,11 +33,13 @@ export const BandButton = ({ label, className, children, ...rest }) => (
 
 /**
  * A screen's title on its own colour, ending in the white lip the page slides
- * under. It sticks, so back is always in reach. `below` sits on the lip.
+ * under. It sticks, so back is always in reach. `below` sits on the lip. `wide` is
+ * for the admin screens, whose tables need the room.
  */
-const PageHeader = ({ title, mood = MOODS.sun, back = true, onBack, right, below }) => {
+const PageHeader = ({ title, mood = MOODS.sun, back = true, onBack, right, below, wide = false }) => {
   const navigate = useNavigate();
   const canGoBack = useCanGoBack();
+  const width = wide ? 'max-w-6xl' : 'max-w-3xl';
   useThemeColor(mood);
 
   // An explicit handler is a within-screen move (a detail view returning to its
@@ -47,9 +49,9 @@ const PageHeader = ({ title, mood = MOODS.sun, back = true, onBack, right, below
   return (
     <header
       style={{ backgroundColor: mood }}
-      className="sticky top-0 sm:top-14 z-30 pt-[calc(env(safe-area-inset-top)+0.75rem)]"
+      className="sticky top-0 sm:top-14 z-30 transition-colors duration-300 pt-[calc(env(safe-area-inset-top)+0.75rem)]"
     >
-      <div className="max-w-3xl mx-auto h-12 px-4 flex items-center gap-3">
+      <div className={cx(width, 'mx-auto h-12 px-4 flex items-center gap-3')}>
         {showBack && (
           <BandButton label="Go back" onClick={() => (onBack ? onBack() : navigate(-1))}>
             <ChevronLeft className="w-5 h-5" />
@@ -59,7 +61,7 @@ const PageHeader = ({ title, mood = MOODS.sun, back = true, onBack, right, below
         {right}
       </div>
       <div className="mt-3 pt-5 rounded-t-[28px] bg-surface">
-        {below && <div className="max-w-3xl mx-auto">{below}</div>}
+        {below && <div className={cx(width, 'mx-auto')}>{below}</div>}
       </div>
     </header>
   );

@@ -7,6 +7,7 @@ import {
   sendPasswordResetEmail,
 } from 'firebase/auth';
 import { auth } from '../firebase/config';
+import { tap } from '../lib/motion';
 import { motion } from 'framer-motion';
 import { Mail, LockClosed, Eye, EyeOff, ChevronLeft } from '../components/icons';
 import { FcGoogle } from 'react-icons/fc';
@@ -120,7 +121,7 @@ const Login = () => {
               onClick={handleGoogleSignIn}
               disabled={loading}
               whileHover={{ scale: 1.01 }}
-              whileTap={{ scale: 0.99 }}
+              whileTap={tap}
               className="w-full h-[60px] bg-surface-raised border border-line rounded-full flex items-center justify-center gap-3 hover:border-brand-400 transition-colors text-[17px] font-semibold text-ink disabled:opacity-50"
             >
               <FcGoogle className="w-5 h-5" /> Continue with Google
@@ -140,7 +141,7 @@ const Login = () => {
 
                 <button
                   onClick={() => setShowEmailForm(true)}
-                  className="w-full h-14 rounded-full bg-surface-sunken text-[16px] font-semibold text-ink hover:text-brand-600 transition-colors"
+                  className="w-full h-14 rounded-full bg-surface-sunken text-[16px] font-semibold text-ink press"
                 >
                   Sign in with email instead
                 </button>
@@ -210,7 +211,7 @@ const Login = () => {
                     type="submit"
                     disabled={loading}
                     whileHover={{ scale: 1.01 }}
-                    whileTap={{ scale: 0.99 }}
+                    whileTap={tap}
                     className="w-full h-[60px] bg-brand-600 hover:bg-brand-700 text-white text-[17px] font-semibold rounded-full transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {loading ? (

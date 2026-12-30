@@ -75,6 +75,15 @@ const useCartStore = create(
         });
       },
 
+      /** Undo: put a line back where it was. */
+      restoreItem: (line, index) => {
+        haptic('select');
+        const others = get().items.filter(
+          (item) => !(item.productId === line.productId && item.variantId === line.variantId)
+        );
+        set({ items: [...others.slice(0, index), line, ...others.slice(index)] });
+      },
+
       updateQuantity: (productId, variantId, quantity) => {
         if (quantity <= 0) {
           // Delegates, and `removeItem` supplies its own heavier pattern.

@@ -2,30 +2,32 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Package,
-  IdCard,
-  MapPin,
-  Wallet,
-  HelpCircle,
-  Store,
-  ShieldCheck,
   ChevronRight,
   ChevronDown,
   ChevronLeft,
   LogOut,
   Phone,
-  Download,
-  CheckCircle2,
+  Package,
+  MapPin,
+  IdCard,
+  Wallet,
+  HelpCircle,
+  Store,
+  Sun,
   Moon,
+  CheckCircle2,
+  Download,
+  ShieldCheck,
 } from '../components/icons';
 import toast from 'react-hot-toast';
 
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { usePwaInstall } from '../lib/pwaInstall';
+import SquishSwitch from '../components/reactbits/SquishSwitch';
 import { BandButton, useCanGoBack } from '../components/PageHeader';
 import WordHero from '../components/WordHero';
-import { EASE, spring } from '../lib/motion';
+import { EASE } from '../lib/motion';
 import { MOODS } from '../lib/moods';
 import { cx } from '../components/ui';
 
@@ -59,61 +61,65 @@ const Door = ({ icon: Icon, label, hint, mood, onClick }) => (
   >
     <span className="text-[20px] leading-[24px] font-bold">{label}</span>
     <span className="text-[14px]">{hint}</span>
-    <Icon
-      weight="duotone"
-      aria-hidden="true"
-      className="absolute -right-3 -bottom-4 w-[92px] h-[92px]"
-    />
+    <Icon className="icon-big absolute right-3 bottom-3 w-[60px] h-[60px]" />
   </button>
 );
 
-const Row = ({ icon: Icon, mood, label, onClick, expanded, end, children }) => (
-  <div>
-    <button
-      type="button"
-      onClick={onClick}
-      aria-expanded={children ? Boolean(expanded) : undefined}
-      className="press w-full h-[68px] flex items-center gap-3.5 text-left"
-    >
-      <span
-        style={{ backgroundColor: mood }}
-        className="w-12 h-12 shrink-0 rounded-2xl flex items-center justify-center text-[#1d2419]"
+/** `control` names a switch in `end`: the whole row is then its label. */
+const Row = ({ icon: Icon, mood, label, onClick, expanded, end, control, children }) => {
+  const Head = control ? 'label' : 'button';
+  return (
+    <div>
+      <Head
+        {...(control
+          ? { htmlFor: control }
+          : {
+              type: 'button',
+              onClick,
+              'aria-expanded': children ? Boolean(expanded) : undefined,
+            })}
+        className={cx('w-full h-[68px] flex items-center gap-3.5 text-left cursor-pointer', !control && 'press')}
       >
-        <Icon className="w-6 h-6" weight="duotone" />
-      </span>
-      <span className="flex-1 text-[17px] font-semibold text-ink">{label}</span>
-      {end ??
-        (children ? (
-          <ChevronDown
-            className={cx(
-              'w-[18px] h-[18px] shrink-0 text-ink-muted transition-transform duration-200',
-              expanded && 'rotate-180'
-            )}
-          />
-        ) : (
-          <ChevronRight className="w-[18px] h-[18px] shrink-0 text-ink-muted" />
-        ))}
-    </button>
+        <span
+          style={{ backgroundColor: mood }}
+          className="w-12 h-12 shrink-0 rounded-2xl flex items-center justify-center text-[#1d2419]"
+        >
+          <Icon className="w-6 h-6" />
+        </span>
+        <span className="flex-1 text-[17px] font-semibold text-ink">{label}</span>
+        {end ??
+          (children ? (
+            <ChevronDown
+              className={cx(
+                'w-[18px] h-[18px] shrink-0 text-ink-muted transition-transform duration-200',
+                expanded && 'rotate-180'
+              )}
+            />
+          ) : (
+            <ChevronRight className="w-[18px] h-[18px] shrink-0 text-ink-muted" />
+          ))}
+      </Head>
 
-    {children && (
-      <AnimatePresence initial={false}>
-        {expanded && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.22, ease: EASE }}
-            className="overflow-hidden"
-          >
-            <div className="pb-4 pl-[62px] pr-2 text-[15px] leading-[22px] text-ink-muted">
-              {children}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    )}
-  </div>
-);
+      {children && (
+        <AnimatePresence initial={false}>
+          {expanded && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.22, ease: EASE }}
+              className="overflow-hidden"
+            >
+              <div className="pb-4 pl-[62px] pr-2 text-[15px] leading-[22px] text-ink-muted">
+                {children}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      )}
+    </div>
+  );
+};
 
 const Account = () => {
   const navigate = useNavigate();
@@ -258,7 +264,7 @@ const Account = () => {
                   href={`tel:${number}`}
                   className="press inline-flex items-center gap-2 h-11 px-4 rounded-full bg-surface-sunken text-ink text-[15px] font-semibold tabular"
                 >
-                  <Phone className="w-4 h-4" weight="fill" />
+                  <Phone className="w-[18px] h-[18px]" />
                   {number}
                 </a>
               ))}
@@ -280,28 +286,47 @@ const Account = () => {
               Prices are set by the shop and can change. The total you are charged is always
               worked out fresh when the order is placed.
             </p>
+            <p className="mt-2 text-[13px]">
+              Icons:{' '}
+              <a
+                href="https://www.figma.com/community/file/1166831539721848736"
+                target="_blank"
+                rel="noreferrer"
+                className="underline"
+              >
+                Solar by 480 Design
+              </a>
+              ,{' '}
+              <a
+                href="https://creativecommons.org/licenses/by/4.0/"
+                target="_blank"
+                rel="noreferrer"
+                className="underline"
+              >
+                CC BY 4.0
+              </a>
+            </p>
           </Row>
 
           <Row
-            icon={Moon}
-            mood={MOODS.sky}
+            icon={isDark ? Moon : Sun}
             label="Dark mode"
-            onClick={toggleTheme}
+            mood={isDark ? MOODS.lilac : MOODS.sky}
+            control="dark-mode"
             end={
-              <span
-                role="img"
-                aria-label={isDark ? 'On' : 'Off'}
-                className={cx(
-                  'w-[52px] h-8 p-1 rounded-full flex transition-colors duration-200',
-                  isDark ? 'bg-brand-600 justify-end' : 'bg-line justify-start'
-                )}
-              >
-                <motion.span
-                  layout
-                  transition={spring.snappy}
-                  className="w-6 h-6 rounded-full bg-white shadow-card"
-                />
-              </span>
+              <SquishSwitch
+                id="dark-mode"
+                checked={isDark}
+                onChange={() => toggleTheme(document.getElementById('dark-mode'))}
+                width={56}
+                height={34}
+                radius={17}
+                trackColor="rgb(var(--line))"
+                trackOnColor="rgb(var(--brand-600))"
+                thumbColor="#ffffff"
+                thumbOnColor="#ffffff"
+                ariaLabel="Dark mode"
+              />
             }
           />
 

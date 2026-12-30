@@ -1,15 +1,25 @@
 import React, { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion, useDragControls } from 'framer-motion';
+import {
+  animate,
+  AnimatePresence,
+  motion,
+  useDragControls,
+  useIsPresent,
+  useMotionValue,
+  useTransform,
+} from 'framer-motion';
 import { Minus, Plus, X } from './icons';
 
 import useCartStore from '../store/cartStore';
 import { Price } from './ProductCard';
 import { Bowl, tileColour } from './ProductPhoto';
 import Rupees from './Rupees';
+import RubberSegment from './reactbits/RubberSegment';
 import { formatRupees } from '../lib/api';
 import { flyToCart } from '../lib/flyToCart';
 import { spring } from '../lib/motion';
+import { cx } from './ui';
 
 /** "500 g" -> 500, "1 kg" -> 1000. Null for anything not sold by weight. */
 const gramsOf = (label) => {
@@ -28,10 +38,48 @@ const Sheet = ({ product, origin, onClose }) => {
   const addItem = useCartStore((state) => state.addItem);
   const drag = useDragControls();
   const flight = useRef(null);
+  const panel = useRef(null);
+  const height = useRef(700);
+  const lastMove = useRef({ at: 0, speed: 0 });
+  const present = useIsPresent();
+
+  // Where the sheet is. The dark behind it is read from the same number, so it
+  // clears exactly as far as the sheet has been pulled, even mid-gesture.
+  const y = useMotionValue(60);
+  const shown = useMotionValue(0);
+  const dim = useTransform([y, shown], ([at, on]) => on * Math.min(1, Math.max(0, 1 - at / height.current)));
   const bowl = useRef(null);
 
   const variant =
     variants.find((v) => v._id === variantId) ?? variants[variants.length - 1] ?? null;
+
+  useLayoutEffect(() => {
+    height.current = panel.current?.offsetHeight ?? height.current;
+    const rise = animate(y, 0, { duration: 0.42, ease: DRAWER });
+    const darken = animate(shown, 1, { duration: 0.22 });
+    return () => {
+      rise.stop();
+      darken.stop();
+    };
+  }, [y, shown]);
+
+  const onDrag = (_, info) => {
+    if (!info.delta.y) return;
+    const now = performance.now();
+    lastMove.current = {
+      speed: (info.delta.y / Math.max(now - lastMove.current.at, 8)) * 1000,
+      at: now,
+    };
+  };
+
+  // Let go: a pull past a third, or a flick down, closes it. A flick back up wins.
+  const onDragEnd = (event, info) => {
+    const cancelled = event.type === 'pointercancel';
+    const rested = performance.now() - lastMove.current.at > 50;
+    const speed = cancelled || rested ? 0 : lastMove.current.speed;
+    if (!cancelled && speed > -200 && (info.offset.y > height.current / 3 || speed > 500)) onClose();
+    else animate(y, 0, { type: 'spring', duration: 0.45, bounce: 0.12, velocity: speed });
+  };
 
   // The page behind must not scroll while this is over it.
   useEffect(() => {
@@ -76,29 +124,37 @@ const Sheet = ({ product, origin, onClose }) => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center sm:justify-center">
+    <div
+      className={cx(
+        'fixed inset-0 z-50 flex items-end sm:items-center sm:justify-center',
+        // On its way out it must not swallow the next tap.
+        !present && 'pointer-events-none'
+      )}
+    >
       <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.22 }}
+        style={{ opacity: dim }}
         onClick={onClose}
         className="absolute inset-0 bg-black/45"
       />
       <motion.div
+        ref={panel}
         role="dialog"
         aria-modal="true"
         aria-label={product.name}
         drag="y"
         dragListener={false}
         dragControls={drag}
-        dragConstraints={{ top: 0, bottom: 0 }}
-        dragElastic={{ top: 0, bottom: 0.9 }}
-        onDragEnd={(_, info) => (info.offset.y > 110 || info.velocity.y > 600) && onClose()}
-        initial={{ y: 60, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        exit={{ y: '60%', opacity: 0, transition: { duration: 0.22, ease: DRAWER } }}
-        transition={{ duration: 0.42, ease: DRAWER, opacity: { duration: 0.14 } }}
+        dragConstraints={{ top: 0 }}
+        dragElastic={0.08}
+        dragMomentum={false}
+        onDrag={onDrag}
+        onDragEnd={onDragEnd}
+        style={{ y }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        // A spring, so it leaves at the speed the finger gave it.
+        exit={{ y: height.current + 40, transition: { type: 'spring', duration: 0.32, bounce: 0 } }}
+        transition={{ duration: 0.14 }}
         className="relative w-full sm:max-w-[460px] max-h-[94dvh] flex flex-col bg-surface rounded-t-[32px] sm:rounded-[32px]"
       >
         <div
@@ -141,31 +197,17 @@ const Sheet = ({ product, origin, onClose }) => {
           )}
 
           {variants.length > 0 && (
-            <div
-              role="radiogroup"
+            <RubberSegment
               aria-label="Size"
-              className="mt-4 p-1 flex rounded-[20px] bg-surface-sunken"
-            >
-              {variants.map((option) => {
-                const active = variant._id === option._id;
-                return (
-                  <button
-                    key={option._id}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => setVariantId(option._id)}
-                    className="press relative flex-1 h-16 rounded-2xl"
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId={`size-${product._id}`}
-                        transition={spring.layout}
-                        className="absolute inset-0 rounded-2xl bg-surface-raised shadow-card"
-                      />
-                    )}
-                    <span className="relative block text-[14px] text-ink-muted">{option.label}</span>
-                    <span className="relative inline-flex items-baseline gap-1.5">
+              className="size-picker mt-4 w-full"
+              items={variants.map((option) => ({
+                value: option._id,
+                label: (
+                  <span className="block text-center">
+                    <span className="block text-[14px] leading-[20px] text-ink-muted">
+                      {option.label}
+                    </span>
+                    <span className="inline-flex items-baseline gap-1.5">
                       <Price paise={option.price} className="text-[19px]" />
                       {option.mrp != null && option.mrp > option.price && (
                         <span className="text-[13px] text-ink-muted line-through tabular">
@@ -173,10 +215,18 @@ const Sheet = ({ product, origin, onClose }) => {
                         </span>
                       )}
                     </span>
-                  </button>
-                );
-              })}
-            </div>
+                  </span>
+                ),
+              }))}
+              value={variant._id}
+              onChange={setVariantId}
+              height={72}
+              radius={22}
+              trackColor="rgb(var(--surface-sunken))"
+              thumbColor="rgb(var(--surface-raised))"
+              textColor="rgb(var(--ink))"
+              activeTextColor="rgb(var(--ink))"
+            />
           )}
 
           {product.description && (

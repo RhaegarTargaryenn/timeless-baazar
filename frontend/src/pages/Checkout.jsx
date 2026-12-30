@@ -15,7 +15,7 @@ import ProductPhoto from '../components/ProductPhoto';
 import { MOODS } from '../lib/moods';
 import OrderAccepted from '../components/OrderAccepted';
 import { Price } from '../components/ProductCard';
-import { pageIn, spring, tap, EASE } from '../lib/motion';
+import { spring, tap, EASE } from '../lib/motion';
 import { haptic } from '../lib/haptics';
 import { cx } from '../components/ui';
 
@@ -197,7 +197,7 @@ const Checkout = () => {
 
   // ── Steps ────────────────────────────────────────────────────────────────
   return (
-    <motion.div {...pageIn} className="min-h-screen bg-surface">
+    <div className="min-h-screen bg-surface">
       {/*
         Back walks the steps before it leaves the flow -- on step 2 it returns
         to the address, and only from step 1 does it drop out to wherever the
@@ -235,7 +235,7 @@ const Checkout = () => {
                     {done ? (
                       <Check className="relative w-5 h-5 text-brand-600" />
                     ) : (
-                      <Icon className="relative w-5 h-5" weight="duotone" />
+                      <Icon className="relative w-5 h-5" />
                     )}
                     <span className="relative">{label}</span>
                   </button>
@@ -382,7 +382,7 @@ const Checkout = () => {
           </motion.button>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 };
 

@@ -1,32 +1,28 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { forwardRef, useCallback, useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import toast from 'react-hot-toast';
 
+import { Receipt, Check, ChevronDown, Phone, MapPin, WifiOff } from '../../components/icons';
+import PageHeader from '../../components/PageHeader';
+import { Price } from '../../components/ProductCard';
+import ProductPhoto from '../../components/ProductPhoto';
 import {
-  Receipt,
-  Check,
-  Clock,
-  ChevronDown,
-  Phone,
-  MapPin,
-  Package,
-  XCircle,
-} from '../../components/icons';
-import { api, formatRupees } from '../../lib/api';
-import { haptic } from '../../lib/haptics';
-import {
-  Skeleton,
-  EmptyState,
+  Badge,
   Button,
+  EmptyState,
   Table,
-  THead,
   TBody,
-  TR,
-  TH,
   TD,
+  TH,
+  THead,
+  TR,
   cx,
 } from '../../components/ui';
-import { spring, gridContainer, gridItem, EASE } from '../../lib/motion';
+import { api, formatRupees } from '../../lib/api';
+import { haptic } from '../../lib/haptics';
+import { MOODS } from '../../lib/moods';
+import { EASE, gridContainer, gridItem, spring } from '../../lib/motion';
+import { Body, Filter, RowsSkeleton, useWide } from './kit';
 
 /**
  * Orders, for the shop.
@@ -47,11 +43,17 @@ import { spring, gridContainer, gridItem, EASE } from '../../lib/motion';
  */
 
 const FILTERS = [
-  { id: 'all', label: 'All' },
   { id: 'placed', label: 'To do' },
   { id: 'completed', label: 'Done' },
   { id: 'cancelled', label: 'Cancelled' },
+  { id: 'all', label: 'All' },
 ];
+
+const STATUS = {
+  placed: { label: 'To do', tone: 'amber' },
+  completed: { label: 'Done', tone: 'brand' },
+  cancelled: { label: 'Cancelled', tone: 'red' },
+};
 
 const formatWhen = (value) => {
   const date = new Date(value);
@@ -70,28 +72,9 @@ const formatWhen = (value) => {
   return `${date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, ${time}`;
 };
 
-/** Everything the client needs to hand this order over, on one line each. */
-const AddressBlock = ({ address }) => (
-  <div className="flex gap-2.5">
-    <MapPin className="w-4 h-4 text-ink-faint shrink-0 mt-0.5" />
-    <div className="text-[13px] leading-[19px] text-ink-muted min-w-0">
-      <p className="text-ink font-semibold">{address.label}</p>
-      <p>{address.street}</p>
-      {address.street2 ? <p>{address.street2}</p> : null}
-      {address.village ? <p>{address.village}</p> : null}
-      <p>
-        {address.city}, {address.state} {address.zipCode}
-      </p>
-    </div>
-  </div>
-);
-
 /**
- * The note written into the order's history, and what the toast says.
- *
- * At module level because the card and the desktop table both move orders, and
- * two copies would drift -- the strings in `statusHistory` are the shop's only
- * record of who did what, so they have to match whichever control was used.
+ * The note written into the order's history, and what the toast says. The notes
+ * are the shop's only record of who did what.
  */
 const NOTES = {
   completed: 'Completed by shop',
@@ -100,16 +83,24 @@ const NOTES = {
 };
 
 const MESSAGES = {
-  completed: 'marked done',
-  cancelled: 'cancelled',
-  placed: 'reopened',
+  completed: 'is done',
+  cancelled: 'is cancelled',
+  placed: 'is back in To do',
 };
 
-/** Moving one order between states, shared by the card and the table row. */
-const useOrderStatus = (order, onChanged, onSettled) => {
+const nameOf = (order) => order.userName || order.address?.label || 'Customer';
+const countOf = (order) => order.items.reduce((sum, item) => sum + item.quantity, 0);
+
+/**
+ * Moving one order between states, shared by the card and the table row.
+ *
+ * A finished order leaves the list, so the toast carries an Undo: at a counter,
+ * with one hand, the wrong row gets tapped.
+ */
+const useOrderStatus = (order, onChanged) => {
   const [saving, setSaving] = useState(false);
 
-  const setStatus = async (next) => {
+  const move = async (next, undoTo) => {
     setSaving(true);
     try {
       const { order: updated } = await api.patch(`/orders/${order.orderNumber}/status`, {
@@ -120,9 +111,27 @@ const useOrderStatus = (order, onChanged, onSettled) => {
       // Cancelling is not a success. It gets the heavier "something happened"
       // pattern rather than the one the customer's order confirmation uses.
       haptic(next === 'completed' ? 'success' : next === 'cancelled' ? 'warning' : 'impact');
-      toast.success(`${order.orderNumber} ${MESSAGES[next]}`);
-      onSettled?.();
       onChanged(updated);
+      toast.success(
+        (shown) => (
+          <span className="flex items-center gap-3">
+            {nameOf(order)} {MESSAGES[next]}
+            {undoTo && (
+              <button
+                type="button"
+                onClick={() => {
+                  toast.dismiss(shown.id);
+                  move(undoTo);
+                }}
+                className="-my-2 py-2 px-1 font-bold underline underline-offset-4"
+              >
+                Undo
+              </button>
+            )}
+          </span>
+        ),
+        { duration: undoTo ? 6000 : 3000 }
+      );
     } catch (error) {
       haptic('error');
       toast.error(error.message);
@@ -131,329 +140,237 @@ const useOrderStatus = (order, onChanged, onSettled) => {
     }
   };
 
-  return { setStatus, saving };
+  return { setStatus: (next) => move(next, order.status), saving };
 };
 
-/**
- * One order, on a phone.
- *
- * Collapsed it answers "who, when, how much, how many things". Expanded it
- * lists the items and the address. The client is standing at a counter, so the
- * collapsed row has to be readable at arm's length and the primary action has
- * to be reachable without opening anything.
- *
- * `OrderTable` is the desktop counterpart; both drive `useOrderStatus`.
- */
-const OrderCard = ({ order, onChanged }) => {
-  const [open, setOpen] = useState(false);
-  const [confirmingCancel, setConfirmingCancel] = useState(false);
-
-  const done = order.status === 'completed';
-  const cancelled = order.status === 'cancelled';
-  const itemCount = order.items.reduce((sum, item) => sum + item.quantity, 0);
-
-  const { setStatus, saving } = useOrderStatus(order, onChanged, () =>
-    setConfirmingCancel(false)
+/** What to put in the bag, at a glance. */
+const Bowls = ({ items, small = false, ring }) => {
+  const size = small ? 'w-10' : 'w-14';
+  return (
+    <span className={cx('flex', small ? '-space-x-3' : '-space-x-4')}>
+      {items.slice(0, 4).map((item, index) => (
+        <ProductPhoto
+          key={index}
+          src={item.image}
+          className={cx(size, 'shrink-0 rounded-full ring-[3px]', ring)}
+        />
+      ))}
+      {items.length > 4 && (
+        <span
+          className={cx(
+            size,
+            'shrink-0 aspect-square rounded-full ring-[3px] bg-surface-raised flex items-center justify-center text-[14px] font-semibold text-ink',
+            ring
+          )}
+        >
+          +{items.length - 4}
+        </span>
+      )}
+    </span>
   );
+};
+
+/** Ringing the customer is what the shop does most with an order. */
+const Call = ({ phone, className }) => (
+  <a
+    href={`tel:${phone}`}
+    aria-label={`Call ${phone}`}
+    onClick={(event) => {
+      event.stopPropagation();
+      haptic('tap');
+    }}
+    style={{ backgroundColor: MOODS.mint }}
+    className={cx(
+      'press shrink-0 w-12 h-12 rounded-full text-[#1d2419] flex items-center justify-center',
+      className
+    )}
+  >
+    <Phone className="w-5 h-5" />
+  </a>
+);
+
+/** Items, address and money: everything needed to hand the order over. */
+const OrderDetail = ({ order, saving, onCancel }) => {
+  const [asking, setAsking] = useState(false);
+  const { address } = order;
 
   return (
-    <motion.article
-      variants={gridItem}
-      layout
-      transition={spring.layout}
-      className={cx(
-        'bg-surface-raised border rounded-2xl overflow-hidden transition-colors',
-        cancelled
-          ? 'border-line opacity-70'
-          : done
-            ? 'border-line'
-            : 'border-brand-200 dark:border-brand-900'
-      )}
-    >
-      {/*
-        A left edge in the accent colour, not a badge in the corner. The client
-        is scanning a column of these for the ones still to do, and an edge
-        reads at a glance where a small pill does not. Cancelled rows also fade,
-        because they are the one kind that should never draw the eye.
-      */}
-      <div className="flex">
-        <span
-          aria-hidden="true"
-          className={cx(
-            'w-1 shrink-0',
-            cancelled ? 'bg-coral' : done ? 'bg-line' : 'bg-brand-600'
+    <div className="grid gap-5 lg:grid-cols-[1fr_300px] lg:gap-10">
+      <div>
+        <ul className="space-y-3">
+          {order.items.map((item, index) => (
+            <li
+              key={`${item.productId ?? index}-${item.variantId ?? index}`}
+              className="flex items-center gap-3"
+            >
+              <ProductPhoto src={item.image} className="w-14 shrink-0 rounded-2xl" />
+              <div className="flex-1 min-w-0">
+                <p className="text-[16px] leading-[20px] font-semibold text-ink">{item.name}</p>
+                <p className="text-[14px] text-ink-muted">
+                  {item.variantLabel} × {item.quantity}
+                </p>
+              </div>
+              <Price paise={item.price * item.quantity} className="shrink-0 text-[16px]" />
+            </li>
+          ))}
+        </ul>
+
+        {/* Only the lines that say something: no "₹0 off", no "free" delivery. */}
+        <div className="mt-4 pt-4 border-t border-line space-y-2 text-[15px]">
+          {order.discount > 0 && (
+            <>
+              <div className="flex justify-between text-ink-muted">
+                <span>Subtotal</span>
+                <span className="tabular">{formatRupees(order.subtotal)}</span>
+              </div>
+              <div className="flex justify-between text-brand-600 font-semibold">
+                <span>Discount{order.coupon?.code ? ` (${order.coupon.code})` : ''}</span>
+                <span className="tabular">−{formatRupees(order.discount)}</span>
+              </div>
+            </>
           )}
-        />
+          <div className="flex items-center justify-between">
+            <span className="text-[17px] font-bold text-ink">Total</span>
+            <Price paise={order.total} className="text-[21px]" />
+          </div>
+        </div>
+      </div>
 
-        <div className="flex-1 min-w-0 p-3.5">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p
-                className={cx(
-                  'text-[15px] font-bold truncate',
-                  cancelled ? 'text-ink-muted line-through' : 'text-ink'
-                )}
-              >
-                {order.userName || order.address?.label || 'Customer'}
+      <div className="space-y-4 text-[15px] leading-[21px]">
+        {address && (
+          <div className="flex gap-3">
+            <MapPin className="w-5 h-5 shrink-0 text-ink-muted" />
+            <div className="min-w-0 text-ink">
+              <p className="font-semibold">{address.label}</p>
+              <p>{[address.street, address.street2, address.village].filter(Boolean).join(', ')}</p>
+              <p className="text-ink-muted">
+                {address.city}, {address.state} {address.zipCode}
               </p>
-              <p className="text-[12px] text-ink-muted mt-0.5 tabular">
-                {order.orderNumber} · {formatWhen(order.createdAt)}
-              </p>
-            </div>
-
-            <div className="text-right shrink-0">
-              <p className="text-[15px] font-bold text-ink tabular">
-                {formatRupees(order.total)}
-              </p>
-              <p className="text-[12px] text-ink-muted">
-                {itemCount} item{itemCount === 1 ? '' : 's'}
-              </p>
+              {address.phone && <p className="text-ink-muted tabular">{address.phone}</p>}
+              {order.userEmail && <p className="text-ink-muted truncate">{order.userEmail}</p>}
             </div>
           </div>
+        )}
 
-          {/*
-            The phone number is a `tel:` link, deliberately.
-
-            Ringing the customer is the single most common thing the client does
-            with an order -- to confirm it, or to say they are outside. Making
-            them copy a number out of a sheet is the friction this screen exists
-            to remove.
-          */}
-          {order.address?.phone ? (
-            <a
-              href={`tel:${order.address.phone}`}
-              onClick={() => haptic('tap')}
-              className="inline-flex items-center gap-1.5 mt-2.5 px-2.5 h-8 rounded-lg bg-surface-sunken text-[13px] font-semibold text-ink active:bg-line transition-colors"
-            >
-              <Phone className="w-3.5 h-3.5 text-brand-600" weight="fill" />
-              {order.address.phone}
-            </a>
+        {/*
+          Cancelling writes a customer's order off, so it sits behind opening the
+          order and then behind a question.
+        */}
+        {order.status !== 'cancelled' &&
+          (asking ? (
+            <div className="flex items-center gap-2">
+              <p className="flex-1 font-semibold text-ink">Cancel this order?</p>
+              <Button size="sm" variant="secondary" onClick={() => setAsking(false)}>
+                Keep
+              </Button>
+              <Button size="sm" variant="danger" loading={saving} onClick={onCancel}>
+                Cancel it
+              </Button>
+            </div>
           ) : (
-            <p className="mt-2.5 text-[12px] text-ink-faint">No phone number on this order</p>
-          )}
-
-          <div className="flex items-center gap-2 mt-3">
-            <Button
-              size="sm"
-              variant={done || cancelled ? 'secondary' : 'primary'}
-              loading={saving}
-              onClick={() => setStatus(done || cancelled ? 'placed' : 'completed')}
-              className="flex-1"
-            >
-              {!saving &&
-                (done || cancelled ? (
-                  <Clock className="w-4 h-4" />
-                ) : (
-                  <Check className="w-4 h-4" />
-                ))}
-              {done || cancelled ? 'Reopen' : 'Mark done'}
-            </Button>
-
             <button
               type="button"
               onClick={() => {
                 haptic('tap');
-                setOpen((value) => !value);
+                setAsking(true);
               }}
-              aria-expanded={open}
-              className="flex items-center gap-1 px-3 h-10 rounded-xl text-[13px] font-semibold text-ink-muted bg-surface-sunken active:bg-line transition-colors"
+              className="press h-10 font-semibold text-coral"
             >
-              {open ? 'Hide' : 'Details'}
-              <motion.span
-                animate={{ rotate: open ? 180 : 0 }}
-                transition={{ duration: 0.2, ease: EASE }}
-                className="flex"
-              >
-                <ChevronDown className="w-4 h-4" />
-              </motion.span>
+              Cancel this order
             </button>
-          </div>
-
-          <AnimatePresence initial={false}>
-            {open && (
-              <motion.div
-                key="detail"
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: 'auto', opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: 0.24, ease: EASE }}
-                className="overflow-hidden"
-              >
-                <div className="pt-3.5 mt-3.5 border-t border-line space-y-3.5">
-                  <div className="space-y-2">
-                    {order.items.map((item, index) => (
-                      <div
-                        key={`${item.productId ?? index}-${item.variantId ?? index}`}
-                        className="flex items-center gap-2.5"
-                      >
-                        <span className="w-9 h-9 rounded-lg bg-surface-sunken overflow-hidden shrink-0 flex items-center justify-center">
-                          {item.image ? (
-                            <img
-                              src={item.image}
-                              alt=""
-                              loading="lazy"
-                              className="w-full h-full object-contain"
-                            />
-                          ) : (
-                            <Package className="w-4 h-4 text-ink-faint" />
-                          )}
-                        </span>
-
-                        <div className="flex-1 min-w-0">
-                          <p className="text-[13px] font-semibold text-ink truncate">
-                            {item.name}
-                          </p>
-                          <p className="text-[12px] text-ink-muted">{item.variantLabel}</p>
-                        </div>
-
-                        <p className="text-[13px] text-ink-muted tabular shrink-0">
-                          {item.quantity} × {formatRupees(item.price)}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-
-                  {order.address ? <AddressBlock address={order.address} /> : null}
-
-                  {/*
-                    Only the lines that carry information. A ₹0 discount row on
-                    every order is noise, and delivery is always free today.
-                  */}
-                  <div className="text-[13px] space-y-1 pt-0.5">
-                    <div className="flex justify-between text-ink-muted">
-                      <span>Subtotal</span>
-                      <span className="tabular">{formatRupees(order.subtotal)}</span>
-                    </div>
-                    {order.discount > 0 && (
-                      <div className="flex justify-between text-brand-600">
-                        <span>Discount{order.coupon?.code ? ` (${order.coupon.code})` : ''}</span>
-                        <span className="tabular">−{formatRupees(order.discount)}</span>
-                      </div>
-                    )}
-                    <div className="flex justify-between font-bold text-ink pt-1 border-t border-line">
-                      <span>Total</span>
-                      <span className="tabular">{formatRupees(order.total)}</span>
-                    </div>
-                  </div>
-
-                  {order.userEmail ? (
-                    <p className="text-[12px] text-ink-faint truncate">{order.userEmail}</p>
-                  ) : null}
-
-                  {/*
-                    Cancelling lives down here on purpose.
-
-                    Marking done happens constantly and is one tap on the
-                    collapsed row. Cancelling is rare and writes a customer's
-                    order off, so it sits behind opening the card and then
-                    behind a confirm -- but an inline confirm, not
-                    `window.confirm`, which is what the old "Clear all" used and
-                    was removed for.
-                  */}
-                  {!cancelled && (
-                    <div className="pt-1">
-                      <AnimatePresence mode="wait" initial={false}>
-                        {confirmingCancel ? (
-                          <motion.div
-                            key="confirm"
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
-                            transition={{ duration: 0.15, ease: EASE }}
-                            className="flex items-center gap-2"
-                          >
-                            <p className="flex-1 text-[13px] text-ink-muted">
-                              Cancel this order?
-                            </p>
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() => setConfirmingCancel(false)}
-                            >
-                              No
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="danger"
-                              loading={saving}
-                              onClick={() => setStatus('cancelled')}
-                            >
-                              Yes, cancel
-                            </Button>
-                          </motion.div>
-                        ) : (
-                          <motion.button
-                            key="ask"
-                            type="button"
-                            initial={{ opacity: 0 }}
-                            animate={{ opacity: 1 }}
-                            exit={{ opacity: 0 }}
-                            transition={{ duration: 0.15, ease: EASE }}
-                            onClick={() => {
-                              haptic('tap');
-                              setConfirmingCancel(true);
-                            }}
-                            className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-coral"
-                          >
-                            <XCircle className="w-4 h-4" />
-                            Cancel this order
-                          </motion.button>
-                        )}
-                      </AnimatePresence>
-                    </div>
-                  )}
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+          ))}
       </div>
-    </motion.article>
+    </div>
   );
 };
 
-const ListSkeleton = () => (
-  <div className="space-y-2.5" role="status" aria-label="Loading orders">
-    {Array.from({ length: 4 }).map((_, index) => (
-      <Skeleton
-        key={index}
-        className="h-[150px] rounded-2xl"
-        style={{ opacity: 1 - index * 0.18 }}
-      />
-    ))}
-  </div>
-);
+/**
+ * One order, on a phone: who, what and how much, the call button, and one big
+ * button to finish it. Read at arm's length, used with one thumb.
+ */
+const OrderCard = forwardRef(({ order, onChanged }, ref) => {
+  const [open, setOpen] = useState(false);
+  const { setStatus, saving } = useOrderStatus(order, onChanged);
+  const waiting = order.status === 'placed';
+  const status = STATUS[order.status];
 
-const STATUS_TONE = {
-  placed: 'bg-brand-50 text-brand-700 border-brand-200',
-  completed: 'bg-surface-sunken text-ink-muted border-line',
-  cancelled: 'bg-coral/10 text-coral border-coral/30',
-};
+  return (
+    <motion.article
+      ref={ref}
+      variants={gridItem}
+      layout="position"
+      exit={{ opacity: 0, scale: 0.94, transition: { duration: 0.18, ease: EASE } }}
+      transition={spring.layout}
+      className="p-4 rounded-tile bg-surface-sunken"
+    >
+      <div className="flex items-center justify-between gap-3">
+        <Bowls items={order.items} ring="ring-surface-sunken" />
+        {!waiting && (
+          <Badge tone={status.tone} className="!px-3 !py-1 !text-[13px]">
+            {status.label}
+          </Badge>
+        )}
+      </div>
 
-const StatusPill = ({ status }) => (
-  <span
-    className={cx(
-      'inline-flex items-center px-2 py-0.5 rounded-full border text-[11px] font-semibold capitalize',
-      STATUS_TONE[status] ?? STATUS_TONE.completed
-    )}
-  >
-    {status}
-  </span>
-);
+      <div className="mt-3 flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[19px] leading-[24px] font-bold text-ink truncate">{nameOf(order)}</p>
+          <p className="text-[14px] text-ink-muted">
+            {formatWhen(order.createdAt)}, {countOf(order)} item{countOf(order) === 1 ? '' : 's'}
+          </p>
+        </div>
+        <Price paise={order.total} className="shrink-0 text-[21px]" />
+      </div>
+
+      <div className="mt-4 flex items-center gap-2">
+        {order.address?.phone && <Call phone={order.address.phone} />}
+        <Button
+          variant={waiting ? 'primary' : 'secondary'}
+          loading={saving}
+          onClick={() => setStatus(waiting ? 'completed' : 'placed')}
+          className="flex-1 !px-3"
+        >
+          {!saving && waiting && <Check className="w-5 h-5" />}
+          {waiting ? 'Mark done' : 'Reopen'}
+        </Button>
+        <button
+          type="button"
+          onClick={() => {
+            haptic('tap');
+            setOpen((value) => !value);
+          }}
+          aria-expanded={open}
+          aria-label={open ? 'Hide details' : 'Show details'}
+          className="press shrink-0 w-12 h-12 rounded-full bg-surface-raised text-ink flex items-center justify-center"
+        >
+          <ChevronDown
+            className={cx('w-5 h-5 transition-transform duration-200', open && 'rotate-180')}
+          />
+        </button>
+      </div>
+
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.24, ease: EASE }}
+            className="overflow-hidden"
+          >
+            <p className="pt-5 pb-4 text-[14px] text-ink-muted tabular">{order.orderNumber}</p>
+            <OrderDetail order={order} saving={saving} onCancel={() => setStatus('cancelled')} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.article>
+  );
+});
+OrderCard.displayName = 'OrderCard';
 
 /**
- * The same orders as a table, for a desktop.
- *
- * Not a replacement for the cards -- an alternative. The cards are built for a
- * phone at a counter, where one order fills the hand and the primary action is
- * a thumb's width. At 1280px that layout wastes most of the row on white, and
- * the thing the client actually does at a desk -- run down the list looking for
- * what is still to do -- is what a table is for.
- *
- * Columns are chosen from the same brief as the cards: **who to call** (the
- * phone stays a `tel:` link) and **what to put in the bag** (the item count,
- * with the full list one click away). A row expands in place rather than
- * navigating, so the client never loses their position in the list.
+ * The same orders as a table, for a desktop, where the job is running down the
+ * list. A row opens in place, so the shop never loses its position.
  */
 const OrderTable = ({ orders, onChanged }) => {
   const [openId, setOpenId] = useState(null);
@@ -462,14 +379,12 @@ const OrderTable = ({ orders, onChanged }) => {
     <Table>
       <THead>
         <TR>
-          <TH className="w-8" />
-          <TH>Order</TH>
-          <TH>When</TH>
           <TH>Customer</TH>
-          <TH align="center">Items</TH>
+          <TH>Items</TH>
+          <TH>When</TH>
           <TH align="right">Total</TH>
-          <TH align="center">Status</TH>
-          <TH align="right">Action</TH>
+          <TH>Status</TH>
+          <TH />
         </TR>
       </THead>
       <TBody>
@@ -488,179 +403,86 @@ const OrderTable = ({ orders, onChanged }) => {
 };
 
 const OrderRow = ({ order, open, onToggle, onChanged }) => {
-  const [confirmingCancel, setConfirmingCancel] = useState(false);
-  const { setStatus, saving } = useOrderStatus(order, onChanged, () =>
-    setConfirmingCancel(false)
-  );
-
-  const done = order.status === 'completed';
-  const cancelled = order.status === 'cancelled';
-  const itemCount = order.items.reduce((sum, item) => sum + item.quantity, 0);
+  const { setStatus, saving } = useOrderStatus(order, onChanged);
+  const waiting = order.status === 'placed';
+  const status = STATUS[order.status];
 
   return (
     <>
-      <TR
-        interactive
-        onClick={onToggle}
-        /*
-          Cancelled rows are the one kind that should never draw the eye: struck
-          through and dimmed, exactly as the card treats them.
-        */
-        className={cx(cancelled && 'opacity-70')}
-      >
-        <TD className="pr-0 text-ink-faint">
-          <ChevronDown
-            className={cx('w-4 h-4 transition-transform', open && 'rotate-180')}
-          />
+      <TR interactive onClick={onToggle} className={cx(open && '!border-b-0')}>
+        <TD>
+          <div className="flex items-center gap-3">
+            {order.address?.phone && <Call phone={order.address.phone} className="!w-10 !h-10" />}
+            <div className="min-w-0">
+              <p className="font-semibold truncate">{nameOf(order)}</p>
+              <p className="text-[13px] text-ink-muted tabular">
+                {order.address?.phone ?? 'No phone number'}
+              </p>
+            </div>
+          </div>
         </TD>
-
-        <TD className="font-semibold tabular whitespace-nowrap">{order.orderNumber}</TD>
-
-        <TD className="text-ink-muted whitespace-nowrap">{formatWhen(order.createdAt)}</TD>
-
-        <TD className="min-w-[180px]">
-          <p className={cx('font-semibold truncate', cancelled && 'line-through')}>
-            {order.userName || 'Guest'}
-          </p>
-          {order.address?.phone && (
-            /* Ringing the customer is the most common thing done with an order.
-               stopPropagation so calling does not also expand the row. */
-            <a
-              href={`tel:${order.address.phone}`}
-              onClick={(event) => event.stopPropagation()}
-              className="inline-flex items-center gap-1 text-[12px] font-semibold text-brand-600 hover:underline"
-            >
-              <Phone className="w-3 h-3" />
-              {order.address.phone}
-            </a>
-          )}
+        <TD>
+          <div className="flex items-center gap-3">
+            <Bowls small items={order.items} ring="ring-surface-sunken" />
+            <span className="text-ink-muted tabular">{countOf(order)}</span>
+          </div>
         </TD>
-
-        <TD align="center" className="text-ink-muted tabular">
-          {itemCount}
+        <TD className="whitespace-nowrap">
+          <p>{formatWhen(order.createdAt)}</p>
+          <p className="text-[13px] text-ink-muted tabular">{order.orderNumber}</p>
         </TD>
-
-        <TD align="right" className="font-semibold tabular whitespace-nowrap">
-          {formatRupees(order.total)}
+        <TD align="right">
+          <Price paise={order.total} className="text-[17px]" />
         </TD>
-
-        <TD align="center">
-          <StatusPill status={order.status} />
+        <TD>
+          <Badge tone={status.tone} className="!px-3 !py-1 !text-[13px]">
+            {status.label}
+          </Badge>
         </TD>
-
         <TD align="right" onClick={(event) => event.stopPropagation()}>
-          <Button
-            size="sm"
-            variant={done || cancelled ? 'secondary' : 'primary'}
-            loading={saving}
-            onClick={() => setStatus(done || cancelled ? 'placed' : 'completed')}
-          >
-            {done || cancelled ? 'Reopen' : 'Mark done'}
-          </Button>
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              size="sm"
+              variant={waiting ? 'primary' : 'secondary'}
+              loading={saving}
+              onClick={() => setStatus(waiting ? 'completed' : 'placed')}
+            >
+              {waiting ? 'Mark done' : 'Reopen'}
+            </Button>
+            <button
+              type="button"
+              onClick={onToggle}
+              aria-expanded={open}
+              aria-label={open ? 'Hide details' : 'Show details'}
+              className="press w-10 h-10 rounded-full bg-surface-raised flex items-center justify-center"
+            >
+              <ChevronDown
+                className={cx('w-4 h-4 transition-transform duration-200', open && 'rotate-180')}
+              />
+            </button>
+          </div>
         </TD>
       </TR>
 
       {open && (
-        <TR className="bg-surface-sunken/40">
-          <TD colSpan={8} className="py-4">
-            <div className="grid grid-cols-[1fr_260px] gap-6">
-              <div>
-                <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-faint mb-2">
-                  Items
-                </p>
-                <ul className="space-y-1.5">
-                  {order.items.map((item, index) => (
-                    <li key={index} className="flex justify-between gap-4 text-[13px]">
-                      <span className="text-ink">
-                        {item.name}
-                        <span className="text-ink-muted"> ({item.variantLabel})</span>
-                        <span className="text-ink-faint"> x{item.quantity}</span>
-                      </span>
-                      <span className="tabular text-ink-muted shrink-0">
-                        {formatRupees(item.price * item.quantity)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-
-                {/* Money rows only when they carry information -- no "₹0 off". */}
-                <div className="mt-3 pt-3 border-t border-line space-y-1 text-[13px]">
-                  {order.discount > 0 && (
-                    <div className="flex justify-between text-ink-muted">
-                      <span>Discount{order.coupon?.code ? ` (${order.coupon.code})` : ''}</span>
-                      <span className="tabular">-{formatRupees(order.discount)}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between font-semibold text-ink">
-                    <span>Total</span>
-                    <span className="tabular">{formatRupees(order.total)}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                {order.address && <AddressBlock address={order.address} />}
-
-                {/*
-                  Cancelling writes off a customer's order, so it stays behind
-                  opening the row *and* behind a confirm -- inline, never
-                  `window.confirm`.
-                */}
-                {!cancelled && (
-                  <AnimatePresence mode="wait" initial={false}>
-                    {confirmingCancel ? (
-                      <motion.div
-                        key="confirm"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        transition={{ duration: 0.15, ease: EASE }}
-                        className="flex items-center gap-2"
-                      >
-                        <p className="flex-1 text-[13px] text-ink-muted">Cancel this order?</p>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => setConfirmingCancel(false)}
-                        >
-                          No
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="danger"
-                          loading={saving}
-                          onClick={() => setStatus('cancelled')}
-                        >
-                          Yes
-                        </Button>
-                      </motion.div>
-                    ) : (
-                      <motion.button
-                        key="ask"
-                        type="button"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        transition={{ duration: 0.15, ease: EASE }}
-                        onClick={() => {
-                          haptic('tap');
-                          setConfirmingCancel(true);
-                        }}
-                        className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-coral"
-                      >
-                        <XCircle className="w-4 h-4" />
-                        Cancel this order
-                      </motion.button>
-                    )}
-                  </AnimatePresence>
-                )}
-              </div>
-            </div>
+        <TR>
+          <TD colSpan={6} className="!pt-2 !pb-6">
+            <OrderDetail order={order} saving={saving} onCancel={() => setStatus('cancelled')} />
           </TD>
         </TR>
       )}
     </>
   );
+};
+
+const EMPTY = {
+  placed: {
+    title: 'All caught up',
+    message: 'Every order has been handed over. New ones appear here.',
+  },
+  completed: { title: 'Nothing done yet', message: 'Orders you mark done move here.' },
+  cancelled: { title: 'None cancelled', message: 'Orders you cancel move here.' },
+  all: { title: 'No orders yet', message: 'Orders customers place appear here.' },
 };
 
 const AdminOrders = () => {
@@ -669,6 +491,7 @@ const AdminOrders = () => {
   const [filter, setFilter] = useState('placed');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const wide = useWide();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -726,105 +549,49 @@ const AdminOrders = () => {
     [orders, filter]
   );
 
-  const countFor = (id) => (id === 'all' ? counts.all : counts[id]) ?? 0;
-
   return (
-    <div className="space-y-4">
-      <div className="flex items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-ink">Orders</h1>
-          <p className="text-xs text-ink-muted mt-0.5">
-            {counts.placed > 0
-              ? `${counts.placed} waiting to be packed`
-              : 'Nothing waiting — all caught up'}
-          </p>
-        </div>
-      </div>
-
-      {/* The filter row. Counts come from the server, so they cover every page. */}
-      <div className="flex gap-2">
-        {FILTERS.map(({ id, label }) => {
-          const active = filter === id;
-          return (
-            <button
-              key={id}
-              onClick={() => {
-                if (!active) haptic('tap');
-                setFilter(id);
-              }}
-              className={cx(
-                'relative flex-1 min-w-0 h-10 px-1 rounded-xl text-[12px] font-bold transition-colors',
-                active ? 'text-white' : 'text-ink-muted bg-surface-raised border border-line'
-              )}
-            >
-              {active && (
-                <motion.span
-                  layoutId="admin-order-filter"
-                  transition={spring.layout}
-                  className="absolute inset-0 rounded-xl bg-forest"
-                />
-              )}
-              <span className="relative block truncate">
-                {label}
-                {countFor(id) > 0 && (
-                  <span className={cx('ml-1 tabular', active ? 'text-white/70' : 'text-ink-faint')}>
-                    {countFor(id)}
-                  </span>
-                )}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      {loading ? (
-        <ListSkeleton />
-      ) : error ? (
-        <div className="text-center py-16">
-          <p className="text-sm text-ink-muted mb-4">{error}</p>
-          <Button size="sm" onClick={load}>
-            Try again
-          </Button>
-        </div>
-      ) : visible.length === 0 ? (
-        <EmptyState
-          icon={<Receipt className="w-7 h-7" />}
-          title={
-            filter === 'completed'
-              ? 'Nothing completed yet'
-              : filter === 'cancelled'
-                ? 'Nothing cancelled'
-                : 'No orders here'
-          }
-          message={
-            filter === 'placed'
-              ? 'Every order has been handed over. New ones will appear here.'
-              : filter === 'cancelled'
-                ? 'No order has been cancelled, which is how it should be.'
-                : 'Orders customers place will show up on this screen.'
-          }
+    <>
+      <PageHeader title="Orders" mood={MOODS.sky} back={false} wide />
+      <Body className="space-y-4">
+        {/* Counts come from the server, so they cover every order, not this page. */}
+        <Filter
+          className="lg:max-w-[560px]"
+          label="Which orders"
+          options={FILTERS.map((option) => ({ ...option, count: counts[option.id] ?? 0 }))}
+          value={filter}
+          onChange={setFilter}
         />
-      ) : (
-        <>
-          {/* Cards on a phone, a table from  up. Alternatives, not one
-              layout stretched to cover both. */}
+
+        {loading ? (
+          <RowsSkeleton label="Loading orders" className="h-[184px] lg:h-[68px]" />
+        ) : error ? (
+          <EmptyState
+            icon={<WifiOff className="w-9 h-9 icon-big" />}
+            title="Could not load the orders"
+            message={error}
+            action={<Button onClick={load}>Try again</Button>}
+          />
+        ) : visible.length === 0 ? (
+          <EmptyState icon={<Receipt className="w-10 h-10 icon-big" />} {...EMPTY[filter]} />
+        ) : wide ? (
+          <OrderTable orders={visible} onChanged={handleChanged} />
+        ) : (
           <motion.div
+            key={filter}
             variants={gridContainer}
             initial="initial"
             animate="animate"
-            className="space-y-2.5 lg:hidden"
+            className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start"
           >
-            {visible.map((order) => (
-              <OrderCard key={order._id} order={order} onChanged={handleChanged} />
-            ))}
+            <AnimatePresence mode="popLayout">
+              {visible.map((order) => (
+                <OrderCard key={order._id} order={order} onChanged={handleChanged} />
+              ))}
+            </AnimatePresence>
           </motion.div>
-
-          <div className="hidden lg:block">
-            <OrderTable orders={visible} onChanged={handleChanged} />
-          </div>
-        </>
-      )}
-    </div>
+        )}
+      </Body>
+    </>
   );
 };
 

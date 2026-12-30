@@ -1656,3 +1656,49 @@ slowed 2x, before and after on the same laptop. Lab numbers, not a real phone.
 - **Taps**: the product sheet is built on the first tap, and the shelf and cart
   bar follow a beat behind the button (`useDeferredValue`).
 - **Department pictures**: only the front one loads first, then its neighbours.
+
+## Feel: moving between screens, and the cart  2026-12-30
+
+Worked from Emil Kowalski's skills and make-interfaces-feel-better (text guides,
+kept in `.claude/skills`, not in git).
+
+- **Changing screens**: `components/SmoothRouter.jsx` replaces `BrowserRouter`.
+  The next screen slides over the last with the browser's View Transitions, the
+  tab bar holds still, and a tap during it still lands. A new screen now opens at
+  its top and going back returns to where you were. Screens no longer fade
+  themselves in (`pageIn` is gone): one entrance each.
+- **Cart**: swipe a row left to remove it, or part way for a Remove button. Every
+  removal offers Undo for five seconds. `SwipeRow` and `SwipeToast` are from
+  React Bits; the changes are listed at the top of each file.
+- **Product sheet**: can be caught while it is still opening, follows the finger
+  exactly, and leaves at the speed it was thrown. The dark behind it clears with it.
+- **Same hand everywhere**: every button presses in the same way, small buttons
+  are 44px, buttons are round, and hover colours are for a mouse only.
+
+## New icons, and three more React Bits pieces  2026-12-30
+
+- **Icons**: Solar (480 Design, CC BY 4.0, credited in Account > About the shop),
+  thin 1.5px lines, the selected tab filled. The drawings are in
+  `components/iconSets/`; `icons.jsx` picks the set. 3D emoji icons were
+  tried first and rejected.
+- **Dark mode** opens as a circle from the switch or the header's moon and runs
+  over the screen (`lib/themeSpread.js`, after Magic UI's Animated Theme Toggler).
+- **Desktop header**: the search icon is gone; Home and Explore each have a field.
+- **React Bits**: `RubberSegment` picks the pack size, `SquishSwitch` is the dark
+  mode switch, `TiltedCard` tilts Explore's departments under the mouse.
+
+## Admin panel in the shop's design  2026-12-30
+
+- **Shared pieces** are in `pages/admin/kit.jsx` (filter, switch, department
+  chips, sheet, field). Phones get cards and the shop's tab bar
+  (`components/TabBar.jsx`), desktops a table.
+- **Home**: today's takings, two doors (to pack, on the shop), sales chart,
+  best sellers with their photos, order counts.
+- **Orders**: photos, call button, Mark done with Undo. Cancelling asks first.
+- **Products**: prices are edited in place, a switch shows or hides, and search
+  is the shop's own ("chawal" finds rice). Deleting is a two-second hold
+  (`HoldButton`, React Bits) instead of typing DELETE.
+- **Offers**: tickets; the new-offer sheet draws the ticket as you type. An
+  offer's last day now runs to 11:59 pm; it used to end at 5:30 that morning.
+- Amounts of a thousand and more now have a comma everywhere.
+- Tested with made-up orders only; nothing was saved to the live shop.

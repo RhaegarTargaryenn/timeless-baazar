@@ -1,11 +1,15 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Plus, Ticket, Trash2, Loader2, X } from '../../components/icons';
+import React, { forwardRef, useCallback, useEffect, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Plus, Ticket, Trash2, WifiOff } from '../../components/icons';
 import toast from 'react-hot-toast';
 
+import PageHeader from '../../components/PageHeader';
+import RubberSegment from '../../components/reactbits/RubberSegment';
+import { Badge, Button, EmptyState, cx } from '../../components/ui';
 import { api, formatRupees, rupeesToPaise } from '../../lib/api';
-
-const inputClass =
-  'w-full px-3.5 py-2.5 text-sm bg-surface-raised border border-line rounded-xl text-ink placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-600';
+import { MOODS } from '../../lib/moods';
+import { EASE, spring } from '../../lib/motion';
+import { Body, Field, RowsSkeleton, Sheet, Toggle, inputClass } from './kit';
 
 const emptyForm = {
   code: '',
@@ -18,133 +22,173 @@ const emptyForm = {
   expiresAt: '',
 };
 
-/** Plain-English summary of what a coupon actually does. */
-const describe = (coupon) => {
-  const off =
-    coupon.type === 'percent' ? `${coupon.value}% off` : `${formatRupees(coupon.value)} off`;
+/** What the form holds, as the API wants it: money in paise, blanks as none. */
+const toCoupon = (form) => ({
+  code: form.code.trim().toUpperCase(),
+  type: form.type,
+  // Percent is a plain number; a flat discount is money, so it converts.
+  value: form.type === 'percent' ? Number(form.value) : rupeesToPaise(form.value),
+  minOrder: form.minOrder ? rupeesToPaise(form.minOrder) : 0,
+  maxDiscount: form.type === 'percent' && form.maxDiscount ? rupeesToPaise(form.maxDiscount) : null,
+  usageLimit: form.usageLimit ? Number(form.usageLimit) : null,
+  perUserLimit: form.perUserLimit ? Number(form.perUserLimit) : null,
+  // To the end of that day, here. A bare date means 5:30 that morning.
+  expiresAt: form.expiresAt ? new Date(`${form.expiresAt}T23:59:59`).toISOString() : null,
+});
 
-  const parts = [off];
-  if (coupon.minOrder > 0) parts.push(`on orders over ${formatRupees(coupon.minOrder)}`);
-  if (coupon.maxDiscount) parts.push(`up to ${formatRupees(coupon.maxDiscount)}`);
+/** When the discount applies, in a customer's words. */
+const describe = (coupon) => {
+  const parts = [];
+  parts.push(coupon.minOrder > 0 ? `Orders over ${formatRupees(coupon.minOrder)}` : 'Any order');
+  if (coupon.maxDiscount) parts.push(`up to ${formatRupees(coupon.maxDiscount)} off`);
   return parts.join(', ');
 };
 
-const statusOf = (coupon) => {
-  if (!coupon.isActive) return { label: 'Off', tone: 'gray' };
-  if (coupon.expiresAt && new Date(coupon.expiresAt) < new Date()) {
-    return { label: 'Expired', tone: 'gray' };
-  }
-  if (coupon.usageLimit !== null && coupon.usedCount >= coupon.usageLimit) {
-    return { label: 'Used up', tone: 'amber' };
-  }
-  return { label: 'Live', tone: 'green' };
+/** Why a code that is switched on still will not work, if so. */
+const problemOf = (coupon) => {
+  if (coupon.expiresAt && new Date(coupon.expiresAt) < new Date()) return 'Ended';
+  if (coupon.usageLimit != null && coupon.usedCount >= coupon.usageLimit) return 'Used up';
+  return null;
 };
 
-const CouponCard = ({ coupon, onToggle, onDelete }) => {
-  const [busy, setBusy] = useState(false);
-  const status = statusOf(coupon);
+const usageOf = (coupon) => {
+  const used =
+    coupon.usageLimit != null
+      ? `Used ${coupon.usedCount} of ${coupon.usageLimit}`
+      : `Used ${coupon.usedCount} time${coupon.usedCount === 1 ? '' : 's'}`;
+  // One that has ended says so on its badge.
+  if (!coupon.expiresAt || new Date(coupon.expiresAt) < new Date()) return used;
+  const day = new Date(coupon.expiresAt).toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+  });
+  return `${used}, ends ${day}`;
+};
 
-  const tones = {
-    green: 'bg-brand-50 dark:bg-brand-950/40 text-brand-700 dark:text-brand-400',
-    amber: 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400',
-    gray: 'bg-surface-sunken text-ink-muted',
-  };
-
-  const toggle = async () => {
-    setBusy(true);
-    try {
-      await api.patch(`/coupons/${coupon._id}`, { isActive: !coupon.isActive });
-      onToggle({ ...coupon, isActive: !coupon.isActive });
-    } catch (error) {
-      toast.error(error.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const remove = async () => {
-    if (!window.confirm(`Delete the code ${coupon.code}?`)) return;
-    setBusy(true);
-    try {
-      await api.delete(`/coupons/${coupon._id}`);
-      toast.success(`${coupon.code} deleted`);
-      onDelete(coupon._id);
-    } catch (error) {
-      toast.error(error.message);
-      setBusy(false);
-    }
-  };
-
+/** The offer as a paper ticket: the discount on the stub, the code beside it. */
+const TicketFace = ({ coupon, live = true, children }) => {
+  const amount =
+    coupon.type === 'percent' ? `${coupon.value || 0}%` : formatRupees(coupon.value || 0);
   return (
-    <div className="bg-surface-raised rounded-2xl border border-line p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-mono text-sm font-bold tracking-wide text-ink">
-              {coupon.code}
-            </span>
-            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${tones[status.tone]}`}>
-              {status.label}
-            </span>
-          </div>
-
-          <p className="text-xs text-ink-muted mt-1">{describe(coupon)}</p>
-
-          <p className="text-[11px] text-ink-faint mt-1.5">
-            Used {coupon.usedCount}
-            {coupon.usageLimit !== null ? ` of ${coupon.usageLimit}` : ' times'}
-            {coupon.expiresAt &&
-              ` · ends ${new Date(coupon.expiresAt).toLocaleDateString('en-IN', {
-                day: 'numeric',
-                month: 'short',
-              })}`}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-1 shrink-0">
-          <button
-            onClick={toggle}
-            disabled={busy}
-            className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors disabled:opacity-50 ${
-              coupon.isActive
-                ? 'bg-brand-50 dark:bg-brand-950/40 text-brand-700 dark:text-brand-400'
-                : 'bg-surface-sunken text-ink-muted'
-            }`}
-          >
-            {busy ? '...' : coupon.isActive ? 'On' : 'Off'}
-          </button>
-          <button
-            onClick={remove}
-            disabled={busy}
-            className="p-2 rounded-lg text-ink-faint hover:text-coral hover:bg-red-50 dark:hover:bg-red-950/30 disabled:opacity-50"
-            aria-label="Delete code"
-          >
-            <Trash2 className="w-4 h-4" />
-          </button>
-        </div>
+    <div className="ticket flex rounded-tile bg-surface-sunken overflow-hidden">
+      <div
+        style={live ? { backgroundColor: MOODS.pink } : undefined}
+        className={cx(
+          'w-[112px] shrink-0 px-2 flex flex-col items-center justify-center transition-colors duration-200',
+          live ? 'text-[#1d2419]' : 'bg-ink/[0.06] text-ink-muted'
+        )}
+      >
+        <span
+          className={cx(
+            'font-bold tabular leading-none',
+            amount.length > 5 ? 'text-[22px]' : amount.length > 3 ? 'text-[28px]' : 'text-[34px]'
+          )}
+        >
+          {amount}
+        </span>
+        <span className="mt-1 text-[16px] font-semibold">off</span>
       </div>
+      <div className="flex-1 min-w-0 p-4 border-l-2 border-dashed border-surface">{children}</div>
     </div>
   );
 };
 
+const CouponCard = forwardRef(({ coupon, onToggle, onDelete }, ref) => {
+  const [asking, setAsking] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const problem = problemOf(coupon);
+
+  const toggle = async (next) => {
+    try {
+      await api.patch(`/coupons/${coupon._id}`, { isActive: next });
+      onToggle({ ...coupon, isActive: next });
+    } catch (error) {
+      toast.error(error.message);
+    }
+  };
+
+  const remove = async () => {
+    setDeleting(true);
+    try {
+      await api.delete(`/coupons/${coupon._id}`);
+      toast.success(`${coupon.code} is deleted`);
+      onDelete(coupon._id);
+    } catch (error) {
+      toast.error(error.message);
+      setDeleting(false);
+    }
+  };
+
+  return (
+    <motion.div
+      ref={ref}
+      layout="position"
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.94, transition: { duration: 0.18, ease: EASE } }}
+      transition={spring.layout}
+    >
+      <TicketFace coupon={coupon} live={coupon.isActive && !problem}>
+        <div className="flex items-center gap-3">
+          <p className="flex-1 min-w-0 text-[19px] leading-[24px] font-bold tracking-wide text-ink break-all">
+            {coupon.code}
+          </p>
+          <Toggle checked={coupon.isActive} onChange={toggle} label={`${coupon.code} switched on`} />
+        </div>
+        <p className="mt-1 text-[15px] leading-[20px] text-ink">{describe(coupon)}</p>
+
+        {asking ? (
+          <div className="mt-2 h-10 flex items-center gap-1.5">
+            <p className="flex-1 text-[15px] font-semibold text-ink">Delete it?</p>
+            <Button size="sm" variant="secondary" onClick={() => setAsking(false)}>
+              Keep
+            </Button>
+            <Button size="sm" variant="danger" loading={deleting} onClick={remove}>
+              Delete
+            </Button>
+          </div>
+        ) : (
+          <div className="mt-2 h-10 flex items-center gap-2">
+            {problem && <Badge tone="amber">{problem}</Badge>}
+            <p className="flex-1 min-w-0 text-[14px] text-ink-muted truncate">{usageOf(coupon)}</p>
+            <button
+              type="button"
+              onClick={() => setAsking(true)}
+              aria-label={`Delete ${coupon.code}`}
+              className="press -mr-1.5 w-10 h-10 rounded-full text-ink-muted flex items-center justify-center"
+            >
+              <Trash2 className="w-[18px] h-[18px]" />
+            </button>
+          </div>
+        )}
+      </TicketFace>
+    </motion.div>
+  );
+});
+CouponCard.displayName = 'CouponCard';
+
 const AdminCoupons = () => {
   const [coupons, setCoupons] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState(emptyForm);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const { coupons: list } = await api.get('/coupons');
       setCoupons(list);
-    } catch (error) {
-      toast.error(error.message);
+    } catch (err) {
+      setError(err.message);
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const closeForm = useCallback(() => setShowForm(false), []);
 
   useEffect(() => {
     load();
@@ -160,20 +204,10 @@ const AdminCoupons = () => {
 
     setSaving(true);
     try {
-      const payload = {
-        code: form.code.trim().toUpperCase(),
-        type: form.type,
-        // Percent is a plain number; a flat discount is money, so it converts.
-        value: form.type === 'percent' ? Number(form.value) : rupeesToPaise(form.value),
-        minOrder: form.minOrder ? rupeesToPaise(form.minOrder) : 0,
-        maxDiscount: form.maxDiscount ? rupeesToPaise(form.maxDiscount) : null,
-        usageLimit: form.usageLimit ? Number(form.usageLimit) : null,
-        perUserLimit: form.perUserLimit ? Number(form.perUserLimit) : null,
-        expiresAt: form.expiresAt ? new Date(form.expiresAt).toISOString() : null,
-      };
+      const payload = toCoupon(form);
 
       const { coupon } = await api.post('/coupons', payload);
-      toast.success(`${coupon.code} created`);
+      toast.success(`${coupon.code} is ready to use`);
       setCoupons((current) => [coupon, ...current]);
       setForm(emptyForm);
       setShowForm(false);
@@ -184,182 +218,139 @@ const AdminCoupons = () => {
     }
   };
 
+  const text = (key, props) => (
+    <input
+      value={form[key]}
+      onChange={(event) => setForm({ ...form, [key]: event.target.value })}
+      className={inputClass}
+      {...props}
+    />
+  );
+  const number = (key, placeholder) =>
+    text(key, { type: 'number', inputMode: 'decimal', step: 'any', placeholder });
+
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-ink">Offers</h1>
-          <p className="text-xs text-ink-muted mt-0.5">
-            Discount codes customers can type at checkout
-          </p>
-        </div>
-        <button
-          onClick={() => setShowForm((s) => !s)}
-          className="flex items-center gap-1.5 px-4 py-2.5 bg-brand-600 text-white text-sm font-bold rounded-xl shadow-card shrink-0"
-        >
-          {showForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-          {showForm ? 'Cancel' : 'New'}
-        </button>
-      </div>
+    <>
+      <PageHeader
+        title="Offers"
+        mood={MOODS.pink}
+        back={false}
+        wide
+        right={
+          <button
+            type="button"
+            onClick={() => setShowForm(true)}
+            className="press h-11 pl-3.5 pr-5 rounded-full bg-[#1d2419] text-white text-[16px] font-semibold flex items-center gap-1.5"
+          >
+            <Plus className="w-5 h-5" />
+            New
+          </button>
+        }
+      />
+      <Body>
+        {loading ? (
+          <RowsSkeleton label="Loading offers" count={3} className="h-[128px]" />
+        ) : error ? (
+          <EmptyState
+            icon={<WifiOff className="w-9 h-9 icon-big" />}
+            title="Could not load the offers"
+            message={error}
+            action={<Button onClick={load}>Try again</Button>}
+          />
+        ) : coupons.length === 0 ? (
+          <EmptyState
+            icon={<Ticket className="w-10 h-10 icon-big" />}
+            title="No offers yet"
+            message="Make a code, and customers can type it at checkout."
+            action={<Button onClick={() => setShowForm(true)}>Make an offer</Button>}
+          />
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
+            <AnimatePresence mode="popLayout">
+              {coupons.map((coupon) => (
+                <CouponCard
+                  key={coupon._id}
+                  coupon={coupon}
+                  onToggle={(updated) =>
+                    setCoupons((c) => c.map((x) => (x._id === updated._id ? updated : x)))
+                  }
+                  onDelete={(deletedId) => setCoupons((c) => c.filter((x) => x._id !== deletedId))}
+                />
+              ))}
+            </AnimatePresence>
+          </div>
+        )}
+      </Body>
 
-      {showForm && (
-        <form
-          onSubmit={submit}
-          className="bg-surface-raised rounded-2xl border border-line p-4 space-y-3"
-        >
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-ink-muted mb-1.5">
-                Code
-              </label>
-              <input
-                value={form.code}
-                onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
-                placeholder="DIWALI20"
-                className={`${inputClass} font-mono tracking-wide`}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-ink-muted mb-1.5">
-                Type
-              </label>
-              <select
+      <Sheet open={showForm} onClose={closeForm} title="New offer" onSubmit={submit}>
+        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+          {/* The ticket fills in as you type. */}
+          <TicketFace coupon={toCoupon(form)}>
+            <p className="text-[19px] leading-[24px] font-bold tracking-wide text-ink break-all">
+              {form.code || 'YOURCODE'}
+            </p>
+            <p className="mt-1 text-[15px] leading-[20px] text-ink">{describe(toCoupon(form))}</p>
+          </TicketFace>
+
+          <Field label="Code">
+            {text('code', {
+              onChange: (event) => setForm({ ...form, code: event.target.value.toUpperCase() }),
+              placeholder: 'DIWALI20',
+              autoCapitalize: 'characters',
+              autoComplete: 'off',
+              className: cx(inputClass, 'font-semibold tracking-wide'),
+            })}
+          </Field>
+
+          <div className="grid grid-cols-2 gap-3 items-end">
+            <Field as="div" label="Discount in">
+              <RubberSegment
+                aria-label="Discount in"
+                className="size-picker w-full"
+                items={[
+                  { value: 'percent', label: '%' },
+                  { value: 'flat', label: '₹' },
+                ]}
                 value={form.type}
-                onChange={(e) => setForm({ ...form, type: e.target.value })}
-                className={inputClass}
-              >
-                <option value="percent">Percent off</option>
-                <option value="flat">Flat rupees off</option>
-              </select>
-            </div>
+                onChange={(type) => setForm((current) => ({ ...current, type }))}
+                height={52}
+                radius={16}
+                trackColor="rgb(var(--surface-sunken))"
+                thumbColor="rgb(var(--surface-raised))"
+                textColor="rgb(var(--ink-muted))"
+                activeTextColor="rgb(var(--ink))"
+              />
+            </Field>
+            <Field label={form.type === 'percent' ? 'Percent off' : 'Rupees off'}>
+              {number('value', form.type === 'percent' ? '20' : '50')}
+            </Field>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-ink-muted mb-1.5">
-                {form.type === 'percent' ? 'Percent' : 'Amount (₹)'}
-              </label>
-              <input
-                type="number"
-                inputMode="decimal"
-                value={form.value}
-                onChange={(e) => setForm({ ...form, value: e.target.value })}
-                placeholder={form.type === 'percent' ? '20' : '50'}
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-ink-muted mb-1.5">
-                Minimum order (₹)
-              </label>
-              <input
-                type="number"
-                inputMode="decimal"
-                value={form.minOrder}
-                onChange={(e) => setForm({ ...form, minOrder: e.target.value })}
-                placeholder="Any"
-                className={inputClass}
-              />
-            </div>
+            <Field label="Orders over (₹)">{number('minOrder', 'Any')}</Field>
+            {form.type === 'percent' && (
+              <Field label="At most (₹ off)">{number('maxDiscount', 'No limit')}</Field>
+            )}
           </div>
-
-          {form.type === 'percent' && (
-            <div>
-              <label className="block text-xs font-semibold text-ink-muted mb-1.5">
-                Most it can take off (₹)
-              </label>
-              <input
-                type="number"
-                inputMode="decimal"
-                value={form.maxDiscount}
-                onChange={(e) => setForm({ ...form, maxDiscount: e.target.value })}
-                placeholder="No limit"
-                className={inputClass}
-              />
-              <p className="text-[11px] text-ink-faint mt-1">
-                Worth setting — without it, 20% off a very large order costs more than you meant.
-              </p>
-            </div>
+          {form.type === 'percent' && !form.maxDiscount && (
+            <p className="-mt-1.5 text-[14px] leading-[19px] text-ink-muted">
+              Set "At most", or a very large order takes off more than you meant.
+            </p>
           )}
 
-          <div className="grid grid-cols-3 gap-3">
-            <div>
-              <label className="block text-xs font-semibold text-ink-muted mb-1.5">
-                Total uses
-              </label>
-              <input
-                type="number"
-                value={form.usageLimit}
-                onChange={(e) => setForm({ ...form, usageLimit: e.target.value })}
-                placeholder="∞"
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-ink-muted mb-1.5">
-                Per customer
-              </label>
-              <input
-                type="number"
-                value={form.perUserLimit}
-                onChange={(e) => setForm({ ...form, perUserLimit: e.target.value })}
-                placeholder="1"
-                className={inputClass}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-ink-muted mb-1.5">
-                Ends on
-              </label>
-              <input
-                type="date"
-                value={form.expiresAt}
-                onChange={(e) => setForm({ ...form, expiresAt: e.target.value })}
-                className={inputClass}
-              />
-            </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Uses in all">{number('usageLimit', 'No limit')}</Field>
+            <Field label="Per customer">{number('perUserLimit', 'No limit')}</Field>
           </div>
-
-          <button
-            type="submit"
-            disabled={saving}
-            className="w-full py-3 bg-brand-600 text-white font-bold rounded-xl disabled:opacity-60 flex items-center justify-center gap-2"
-          >
-            {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-            Create code
-          </button>
-        </form>
-      )}
-
-      {loading ? (
-        <div className="flex justify-center py-16">
-          <Loader2 className="w-7 h-7 text-brand-600 animate-spin" />
+          <Field label="Last day">{text('expiresAt', { type: 'date' })}</Field>
         </div>
-      ) : coupons.length === 0 ? (
-        <div className="text-center py-16">
-          <div className="w-14 h-14 bg-surface-sunken rounded-2xl flex items-center justify-center mx-auto mb-3">
-            <Ticket className="w-7 h-7 text-ink-faint" />
-          </div>
-          <p className="text-sm font-semibold text-ink mb-1">No offers yet</p>
-          <p className="text-xs text-ink-muted">
-            Create a code and customers can type it at checkout.
-          </p>
+        <div className="shrink-0 px-5 pt-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+          <Button type="submit" size="lg" fullWidth loading={saving} className="!h-[60px]">
+            Create the offer
+          </Button>
         </div>
-      ) : (
-        <div className="space-y-2.5">
-          {coupons.map((coupon) => (
-            <CouponCard
-              key={coupon._id}
-              coupon={coupon}
-              onToggle={(updated) =>
-                setCoupons((c) => c.map((x) => (x._id === updated._id ? updated : x)))
-              }
-              onDelete={(deletedId) => setCoupons((c) => c.filter((x) => x._id !== deletedId))}
-            />
-          ))}
-        </div>
-      )}
-    </div>
+      </Sheet>
+    </>
   );
 };
 

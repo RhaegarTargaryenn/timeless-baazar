@@ -1,12 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import {
-  Clock,
-  CheckCircle2,
-  XCircle,
-  MessageCircle,
-  Receipt,
-} from '../components/icons';
+import { Clock, CheckCircle2, XCircle, MessageCircle, Receipt } from '../components/icons';
 import toast from 'react-hot-toast';
 
 import { useAuth } from '../context/AuthContext';
@@ -16,7 +10,7 @@ import { Skeleton, EmptyState, Button, Badge, cx } from '../components/ui';
 import PageHeader from '../components/PageHeader';
 import ProductPhoto from '../components/ProductPhoto';
 import { MOODS } from '../lib/moods';
-import { pageIn, spring, tap, gridItem, gridContainer, EASE } from '../lib/motion';
+import { spring, tap, EASE } from '../lib/motion';
 
 /**
  * Orders, and the journey of one of them.
@@ -165,9 +159,8 @@ const StatusTrail = ({ status }) => {
 
 /** One order: the bowls that were in it, what state it is in, what it cost. */
 const OrderRow = ({ order, onOpen }) => (
-  <motion.button
+  <button
     type="button"
-    variants={gridItem}
     onClick={onOpen}
     className="press w-full p-4 rounded-tile bg-surface-sunken text-left"
   >
@@ -203,7 +196,7 @@ const OrderRow = ({ order, onOpen }) => (
       </span>
       <Price paise={order.total} className="shrink-0 text-[21px]" />
     </span>
-  </motion.button>
+  </button>
 );
 
 const OrderTracking = () => {
@@ -236,7 +229,7 @@ const OrderTracking = () => {
   const detail = orders.find((order) => order.orderNumber === openOrder);
 
   return (
-    <motion.div {...pageIn} className="min-h-screen bg-surface">
+    <div className="min-h-screen bg-surface">
       {/*
         In the detail view back is a within-screen move to the list, so it is
         handed an explicit handler; in the list it falls through to history,
@@ -249,13 +242,13 @@ const OrderTracking = () => {
       />
 
       <div className="max-w-3xl mx-auto px-4 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:pb-10">
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="popLayout" initial={false}>
           {detail ? (
             <motion.div
               key="detail"
               initial={{ opacity: 0, x: 24 }}
               animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -24 }}
+              exit={{ opacity: 0, x: 24, transition: { duration: 0.14 } }}
               transition={{ duration: 0.24, ease: EASE }}
               className="pt-1"
             >
@@ -343,7 +336,7 @@ const OrderTracking = () => {
               key="list"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
+              exit={{ opacity: 0, transition: { duration: 0.12 } }}
             >
               {loading ? (
                 <div className="space-y-3">
@@ -353,18 +346,13 @@ const OrderTracking = () => {
                 </div>
               ) : orders.length === 0 ? (
                 <EmptyState
-                  icon={<Receipt className="w-10 h-10" weight="duotone" />}
+                  icon={<Receipt className="w-10 h-10 icon-big" />}
                   title="No orders yet"
                   message="Once you place an order it will show up here, and you can follow it until it arrives."
                   action={<Button to="/products">Start shopping</Button>}
                 />
               ) : (
-                <motion.div
-                  variants={gridContainer}
-                  initial="initial"
-                  animate="animate"
-                  className="space-y-3"
-                >
+                <div className="space-y-3">
                   {orders.map((order) => (
                     <OrderRow
                       key={order.orderNumber}
@@ -372,13 +360,13 @@ const OrderTracking = () => {
                       onOpen={() => setOpenOrder(order.orderNumber)}
                     />
                   ))}
-                </motion.div>
+                </div>
               )}
             </motion.div>
           )}
         </AnimatePresence>
       </div>
-    </motion.div>
+    </div>
   );
 };
 

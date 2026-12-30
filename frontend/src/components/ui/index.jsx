@@ -55,7 +55,7 @@ export const Button = ({
       disabled={Component === 'button' ? disabled || loading : undefined}
       className={cx(
         // Shadow is in the transition too, or the press drop would snap.
-        'inline-flex items-center justify-center font-semibold transition-[color,background-color,border-color,box-shadow] duration-150',
+        'inline-flex items-center justify-center font-semibold transition-[color,background-color,border-color,box-shadow,transform] duration-150 active:scale-[0.96]',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
         'disabled:cursor-not-allowed disabled:opacity-60',
         BUTTON_VARIANTS[variant],
@@ -79,7 +79,7 @@ export const IconButton = ({ label, className, children, ...rest }) => (
     aria-label={label}
     title={label}
     className={cx(
-      'inline-flex items-center justify-center w-11 h-11 rounded-xl text-ink-muted',
+      'inline-flex items-center justify-center w-11 h-11 rounded-full text-ink-muted',
       'hover:bg-surface-sunken active:bg-surface-sunken transition-colors',
       'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500',
       'disabled:opacity-50 disabled:cursor-not-allowed',
@@ -325,15 +325,15 @@ export const SectionHeader = ({ title, action, actionTo }) => (
  * should push a scrollbar inside the table rather than the page.
  */
 export const Table = ({ className, children, ...rest }) => (
-  <div className="w-full overflow-x-auto rounded-card border border-line bg-surface-raised">
-    <table className={cx('w-full text-sm border-collapse', className)} {...rest}>
+  <div className="w-full overflow-x-auto rounded-tile bg-surface-sunken">
+    <table className={cx('w-full text-[15px] border-collapse', className)} {...rest}>
       {children}
     </table>
   </div>
 );
 
 export const THead = ({ className, children, ...rest }) => (
-  <thead className={cx('bg-surface-sunken', className)} {...rest}>
+  <thead className={className} {...rest}>
     {children}
   </thead>
 );
@@ -353,7 +353,7 @@ export const TR = ({ interactive = false, className, children, ...rest }) => (
   <tr
     className={cx(
       'border-b border-line last:border-b-0',
-      interactive && 'cursor-pointer transition-colors hover:bg-surface-sunken/70',
+      interactive && 'cursor-pointer transition-colors hover:bg-ink/[0.03]',
       className
     )}
     {...rest}
@@ -366,7 +366,7 @@ export const TH = ({ align = 'left', className, children, ...rest }) => (
   <th
     scope="col"
     className={cx(
-      'h-10 px-3 text-[12px] font-semibold uppercase tracking-wide text-ink-faint whitespace-nowrap',
+      'h-12 px-3 first:pl-5 last:pr-5 text-[14px] font-semibold text-ink-muted whitespace-nowrap',
       align === 'right' ? 'text-right' : align === 'center' ? 'text-center' : 'text-left',
       className
     )}
@@ -379,7 +379,7 @@ export const TH = ({ align = 'left', className, children, ...rest }) => (
 export const TD = ({ align = 'left', className, children, ...rest }) => (
   <td
     className={cx(
-      'px-3 py-3 align-middle text-ink',
+      'px-3 first:pl-5 last:pr-5 py-3 align-middle text-ink',
       align === 'right' ? 'text-right' : align === 'center' ? 'text-center' : 'text-left',
       className
     )}

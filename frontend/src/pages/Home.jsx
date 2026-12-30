@@ -7,7 +7,7 @@ import DepartmentStage from '../components/DepartmentStage';
 import ProductCard, { PRODUCT_GRID, ProductCardSkeleton } from '../components/ProductCard';
 import { Bowl } from '../components/ProductPhoto';
 import SearchField from '../components/SearchField';
-import { MapPin, Phone, SearchX, WifiOff } from '../components/icons';
+import { Phone, MapPin, SearchX, WifiOff } from '../components/icons';
 import { Button, EmptyState, WakingNotice, cx } from '../components/ui';
 import { describeCategory, searchProducts } from '../lib/categories';
 import { haptic } from '../lib/haptics';
@@ -278,7 +278,7 @@ const Home = () => {
           <div className="sm:hidden h-10 mb-3 flex items-center justify-between gap-3">
             <h1 className="min-w-0 truncate text-[23px] font-bold">Timeless Baazar</h1>
             <p className="shrink-0 flex items-center gap-1 text-[15px] font-medium">
-              <MapPin className="w-4 h-4" weight="fill" />
+              <MapPin className="w-[18px] h-[18px]" />
               Delhi NCR
             </p>
           </div>
@@ -310,7 +310,7 @@ const Home = () => {
         <div className="max-w-7xl mx-auto px-4 pt-2 overflow-x-clip">
           {error ? (
             <EmptyState
-              icon={<WifiOff className="w-7 h-7" />}
+              icon={<WifiOff className="w-9 h-9 icon-big" />}
               title="Could not load the shop"
               message={error}
               action={<Button onClick={reload}>Try again</Button>}
@@ -330,7 +330,7 @@ const Home = () => {
                 <Results products={results} />
               ) : (
                 <EmptyState
-                  icon={<SearchX className="w-7 h-7" />}
+                  icon={<SearchX className="w-9 h-9 icon-big" />}
                   title={`Nothing found for "${search.trim()}"`}
                   message="Try a shorter word, or call the shop and ask for it."
                 />
@@ -376,7 +376,7 @@ const Home = () => {
                   href={`tel:${number}`}
                   className="press inline-flex items-center gap-2 h-12 px-4 rounded-full bg-surface-sunken text-ink text-[16px] font-semibold tabular"
                 >
-                  <Phone className="w-4 h-4" weight="fill" />
+                  <Phone className="w-[18px] h-[18px]" />
                   {number}
                 </a>
               ))}

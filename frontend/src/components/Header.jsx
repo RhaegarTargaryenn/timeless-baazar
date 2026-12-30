@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Link, useNavigate, NavLink } from 'react-router-dom';
-import { Search, ShoppingBag, Moon, Sun, LogOut, User, Shield } from './icons';
+import { Moon, Sun, LogOut, User, Shield, ShoppingBag } from './icons';
 import toast from 'react-hot-toast';
 
 import useCartStore from '../store/cartStore';
@@ -23,10 +23,7 @@ const DESKTOP_LINKS = [
 /**
  * Top bar.
  *
- * On phones this is deliberately thin — brand, search, cart — because
- * BottomNav carries navigation. The old header packed logo, search, install
- * prompt, cart and a hamburger containing everything else into 72px, and the
- * menu hid the links customers actually needed.
+ * No search here: Home and Explore each have their own field, in full view.
  *
  * `className` exists for the screens that paint their own header on a phone.
  * BottomNav is hidden from `sm` up, so those screens still need this bar on a
@@ -34,8 +31,6 @@ const DESKTOP_LINKS = [
  * rather than dropping the header outright.
  */
 const Header = ({ className }) => {
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [query, setQuery] = useState('');
   const navigate = useNavigate();
 
   const totalItems = useCartStore((state) =>
@@ -43,13 +38,6 @@ const Header = ({ className }) => {
   );
   const { isDark, toggleTheme } = useTheme();
   const { user, isAdmin, signOut } = useAuth();
-
-  const submitSearch = (event) => {
-    event.preventDefault();
-    if (!query.trim()) return;
-    navigate(`/products?search=${encodeURIComponent(query.trim())}`);
-    setSearchOpen(false);
-  };
 
   const handleSignOut = async () => {
     await signOut();
@@ -99,11 +87,10 @@ const Header = ({ className }) => {
           </nav>
 
           <div className="flex items-center gap-0.5 ml-auto shrink-0">
-            <IconButton label="Search" onClick={() => setSearchOpen((open) => !open)}>
-              <Search className="w-5 h-5" />
-            </IconButton>
-
-            <IconButton label={isDark ? 'Light mode' : 'Dark mode'} onClick={toggleTheme}>
+            <IconButton
+              label={isDark ? 'Light mode' : 'Dark mode'}
+              onClick={(event) => toggleTheme(event.currentTarget)}
+            >
               {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
             </IconButton>
 
@@ -139,22 +126,6 @@ const Header = ({ className }) => {
             )}
           </div>
         </div>
-
-        {searchOpen && (
-          <form onSubmit={submitSearch} className="pb-3">
-            <div className="relative">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-faint" />
-              <input
-                autoFocus
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search dal, chawal, atta"
-                className="w-full h-11 pl-11 pr-4 rounded-2xl bg-surface-sunken border border-line text-ink placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-500"
-              />
-            </div>
-          </form>
-        )}
       </div>
     </header>
   );

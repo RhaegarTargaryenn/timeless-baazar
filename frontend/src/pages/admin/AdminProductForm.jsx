@@ -1,10 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useParams, Link } from 'react-router-dom';
-import { ArrowLeft, Trash2, Plus, X, Loader2 } from '../../components/icons';
+import { useNavigate, useParams } from 'react-router-dom';
+import { Trash2, Plus } from '../../components/icons';
 import toast from 'react-hot-toast';
 
+import PageHeader from '../../components/PageHeader';
+import { Price } from '../../components/ProductCard';
+import ProductPhoto from '../../components/ProductPhoto';
+import HoldButton from '../../components/reactbits/HoldButton';
+import { Button, cx } from '../../components/ui';
 import { api, paiseToRupees, rupeesToPaise } from '../../lib/api';
+import { describeCategory } from '../../lib/categories';
 import { expireCatalogue } from '../../lib/catalogue';
+import { MOODS } from '../../lib/moods';
+import { DepartmentChips, Field, RowsSkeleton, Toggle, inputClass } from './kit';
 
 const slugify = (value) =>
   value
@@ -15,20 +23,6 @@ const slugify = (value) =>
 
 const emptyVariant = () => ({ label: '', price: '', mrp: '', isActive: true });
 
-const Field = ({ label, hint, error, children }) => (
-  <div>
-    <label className="block text-xs font-semibold text-ink-muted mb-1.5">
-      {label}
-    </label>
-    {children}
-    {hint && !error && <p className="text-[11px] text-ink-faint mt-1">{hint}</p>}
-    {error && <p className="text-[11px] text-coral mt-1">{error}</p>}
-  </div>
-);
-
-const inputClass =
-  'w-full px-3.5 py-2.5 text-sm bg-surface-raised border border-line rounded-xl text-ink placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-600';
-
 const AdminProductForm = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -37,7 +31,6 @@ const AdminProductForm = () => {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
-  const [deleting, setDeleting] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
 
   const [form, setForm] = useState({
@@ -156,10 +149,10 @@ const AdminProductForm = () => {
     try {
       if (isNew) {
         await api.post('/products', payload);
-        toast.success(`${payload.name} added`);
+        toast.success(`${payload.name} is added`);
       } else {
         await api.patch(`/products/${id}`, payload);
-        toast.success('Saved');
+        toast.success(`${payload.name} is saved`);
       }
       expireCatalogue();
       navigate('/admin/products');
@@ -176,249 +169,241 @@ const AdminProductForm = () => {
     }
   };
 
+  /*
+    A product deleted by mistake cannot be brought back, so the button has to be
+    held down for two seconds. Hiding it is one switch, right above.
+  */
   const handleDelete = async () => {
-    // A shop owner deleting a product by mistake with no undo is the worst
-    // first impression this panel can make, so it takes a deliberate confirm.
-    const typed = window.prompt(
-      `Delete "${form.name}" permanently?\n\nThis cannot be undone. To hide it from customers instead, use the eye icon on the list.\n\nType DELETE to confirm:`
-    );
-    if (typed !== 'DELETE') return;
-
-    setDeleting(true);
     try {
       await api.delete(`/products/${id}`);
-      toast.success(`${form.name} deleted`);
+      toast.success(`${form.name} is deleted`);
       expireCatalogue();
       navigate('/admin/products');
     } catch (error) {
       toast.error(error.message);
-      setDeleting(false);
     }
   };
 
-  if (loading) {
-    return (
-      <div className="flex justify-center py-24">
-        <Loader2 className="w-7 h-7 text-brand-600 animate-spin" />
-      </div>
-    );
-  }
+  const category = categories.find((one) => one._id === form.category);
+  const cheapest = form.variants
+    .filter((variant) => Number(variant.price) > 0)
+    .sort((a, b) => Number(a.price) - Number(b.price))[0];
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5 pb-8">
-      <div className="flex items-center gap-3">
-        <Link
-          to="/admin/products"
-          className="p-2 -ml-2 rounded-xl text-ink-muted hover:bg-surface-sunken"
-        >
-          <ArrowLeft className="w-5 h-5" />
-        </Link>
-        <h1 className="text-xl font-bold text-ink">
-          {isNew ? 'Add product' : form.name}
-        </h1>
-      </div>
-
-      <div className="bg-surface-raised rounded-2xl border border-line p-4 space-y-4">
-        <Field label="Product name" error={fieldErrors.name}>
-          <input
-            value={form.name}
-            onChange={(e) => {
-              setField('name', e.target.value);
-              if (!slugTouched) setField('slug', slugify(e.target.value));
-            }}
-            placeholder="Arhar Dal"
-            className={inputClass}
-          />
-        </Field>
-
-        <Field label="Hindi name" hint="Shown under the name, and searchable">
-          <input
-            value={form.nameHindi}
-            onChange={(e) => setField('nameHindi', e.target.value)}
-            placeholder="अरहर दाल"
-            className={inputClass}
-          />
-        </Field>
-
-        <Field label="Category" error={fieldErrors.category}>
-          <select
-            value={form.category}
-            onChange={(e) => setField('category', e.target.value)}
-            className={inputClass}
-          >
-            {categories.map((category) => (
-              <option key={category._id} value={category._id}>
-                {category.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-
-        <Field label="Description" hint="Optional">
-          <textarea
-            value={form.description}
-            onChange={(e) => setField('description', e.target.value)}
-            rows={2}
-            placeholder="Premium quality toor dal"
-            className={inputClass}
-          />
-        </Field>
-
-        <Field
-          label="Photo"
-          hint="Paste an image path or link. Uploads are coming in a later step."
-        >
-          <input
-            value={form.images[0] ?? ''}
-            onChange={(e) => setField('images', [e.target.value])}
-            placeholder="/Products/Toor_dal.jpg"
-            className={inputClass}
-          />
-          {form.images[0] && (
-            <img
-              src={form.images[0]}
-              alt=""
-              className="mt-2 w-20 h-20 object-cover rounded-xl border border-line"
-              onError={(e) => {
-                e.currentTarget.style.display = 'none';
-              }}
-            />
-          )}
-        </Field>
-      </div>
-
-      {/* Sizes and prices */}
-      <div className="bg-surface-raised rounded-2xl border border-line p-4">
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-bold text-ink">Sizes & prices</h2>
-          <button
-            type="button"
-            onClick={() => setForm((f) => ({ ...f, variants: [...f.variants, emptyVariant()] }))}
-            className="flex items-center gap-1 text-xs font-semibold text-brand-600"
-          >
-            <Plus className="w-3.5 h-3.5" /> Add size
-          </button>
-        </div>
-
-        {fieldErrors.variants && (
-          <p className="text-[11px] text-coral mb-2">{fieldErrors.variants}</p>
-        )}
-
-        <div className="space-y-3">
-          {form.variants.map((variant, index) => (
-            <div
-              key={variant._id ?? index}
-              className="grid grid-cols-[1fr_auto] gap-2 items-start p-3 bg-surface-sunken rounded-xl"
-            >
-              <div className="grid grid-cols-3 gap-2">
-                <input
-                  value={variant.label}
-                  onChange={(e) => setVariant(index, 'label', e.target.value)}
-                  placeholder="1 kg"
-                  className="px-2.5 py-2 text-sm bg-surface-raised border border-line rounded-lg text-ink focus:outline-none focus:ring-2 focus:ring-brand-500/25"
-                />
-                <div className="relative">
-                  <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-ink-faint">₹</span>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    value={variant.price}
-                    onChange={(e) => setVariant(index, 'price', e.target.value)}
-                    placeholder="132"
-                    className="w-full pl-5 pr-2 py-2 text-sm tabular-nums bg-surface-raised border border-line rounded-lg text-ink focus:outline-none focus:ring-2 focus:ring-brand-500/25"
-                  />
-                </div>
-                <div className="relative">
-                  <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs text-ink-faint">₹</span>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    value={variant.mrp}
-                    onChange={(e) => setVariant(index, 'mrp', e.target.value)}
-                    placeholder="MRP"
-                    title="Optional. Leave empty for no discount badge."
-                    className="w-full pl-5 pr-2 py-2 text-sm tabular-nums bg-surface-raised border border-line rounded-lg text-ink focus:outline-none focus:ring-2 focus:ring-brand-500/25"
-                  />
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setVariant(index, 'isActive', !variant.isActive)}
-                  title={variant.isActive ? 'In stock' : 'Out of stock'}
-                  className={`px-2.5 py-2 rounded-lg text-[11px] font-bold whitespace-nowrap transition-colors ${
-                    variant.isActive
-                      ? 'bg-brand-50 dark:bg-brand-950/40 text-brand-700 dark:text-brand-400'
-                      : 'bg-surface-sunken text-ink-muted'
-                  }`}
-                >
-                  {variant.isActive ? 'In stock' : 'Out'}
-                </button>
-                {form.variants.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setForm((f) => ({
-                        ...f,
-                        variants: f.variants.filter((_, i) => i !== index),
-                      }))
-                    }
-                    className="p-2 rounded-lg text-ink-faint hover:text-coral hover:bg-red-50 dark:hover:bg-red-950/30"
-                    aria-label="Remove size"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
+    <>
+      <PageHeader
+        title={isNew ? 'New product' : 'Edit product'}
+        mood={category ? describeCategory(category).mood : MOODS.mint}
+        onBack={() => navigate('/admin/products')}
+      />
+      <div className="max-w-3xl mx-auto px-4">
+        {loading ? (
+          <RowsSkeleton label="Loading the product" count={3} className="h-[160px]" />
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-8">
+            {/* What a customer will see, changing as you type. */}
+            <div className="flex items-center gap-4">
+              <ProductPhoto src={form.images[0]} className="w-[120px] shrink-0 rounded-tile" />
+              <div className="min-w-0">
+                <p className="text-[23px] leading-[27px] font-bold text-ink">
+                  {form.name || 'Product name'}
+                </p>
+                <p className="text-[16px] text-ink-muted">{form.nameHindi}</p>
+                {cheapest && (
+                  <p className="mt-1.5 flex items-baseline gap-1.5">
+                    <Price paise={rupeesToPaise(cheapest.price)} className="text-[21px]" />
+                    <span className="text-[14px] text-ink-muted">{cheapest.label}</span>
+                  </p>
                 )}
               </div>
             </div>
-          ))}
-        </div>
 
-        <p className="text-[11px] text-ink-faint mt-3">
-          The third box is the crossed-out price. Leave it empty and no discount badge shows.
-        </p>
-      </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Name" error={fieldErrors.name}>
+                <input
+                  value={form.name}
+                  onChange={(e) => {
+                    setField('name', e.target.value);
+                    if (!slugTouched) setField('slug', slugify(e.target.value));
+                  }}
+                  placeholder="Arhar Dal"
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="Name in Hindi">
+                <input
+                  value={form.nameHindi}
+                  onChange={(e) => setField('nameHindi', e.target.value)}
+                  placeholder="अरहर दाल"
+                  className={inputClass}
+                />
+              </Field>
 
-      {/* Visibility */}
-      <label className="flex items-center gap-3 bg-surface-raised rounded-2xl border border-line p-4 cursor-pointer">
-        <input
-          type="checkbox"
-          checked={form.isActive}
-          onChange={(e) => setField('isActive', e.target.checked)}
-          className="w-5 h-5 rounded accent-brand-600"
-        />
-        <div>
-          <p className="text-sm font-semibold text-ink">Show on the shop</p>
-          <p className="text-[11px] text-ink-muted">
-            Uncheck to hide this product from customers without deleting it
-          </p>
-        </div>
-      </label>
+              <Field
+                as="div"
+                label="Department"
+                error={fieldErrors.category}
+                className="sm:col-span-2 min-w-0"
+              >
+                <DepartmentChips
+                  id="admin-form"
+                  categories={categories}
+                  value={category?.slug}
+                  onChange={(slug, chosen) => setField('category', chosen._id)}
+                  className="-mx-4 px-4"
+                />
+              </Field>
 
-      <div className="flex gap-2">
-        <button
-          type="submit"
-          disabled={saving}
-          className="flex-1 py-3.5 bg-brand-600 text-white font-bold rounded-2xl shadow-card disabled:opacity-60 flex items-center justify-center gap-2"
-        >
-          {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-          {isNew ? 'Add product' : 'Save changes'}
-        </button>
+              <Field label="About it" className="sm:col-span-2">
+                <textarea
+                  value={form.description}
+                  onChange={(e) => setField('description', e.target.value)}
+                  rows={2}
+                  placeholder="Optional"
+                  className={cx(inputClass, '!h-auto py-3.5 leading-[22px]')}
+                />
+              </Field>
+              <Field
+                label="Photo"
+                hint="Paste a link to the picture. Uploading from the phone is not ready yet."
+                className="sm:col-span-2"
+              >
+                <input
+                  value={form.images[0] ?? ''}
+                  onChange={(e) => setField('images', [e.target.value])}
+                  placeholder="/Products/Toor_dal.jpg"
+                  className={inputClass}
+                />
+              </Field>
+            </div>
 
-        {!isNew && (
-          <button
-            type="button"
-            onClick={handleDelete}
-            disabled={deleting}
-            className="px-4 py-3.5 bg-red-50 dark:bg-red-950/30 text-coral font-bold rounded-2xl disabled:opacity-60"
-            aria-label="Delete product"
-          >
-            {deleting ? <Loader2 className="w-5 h-5 animate-spin" /> : <Trash2 className="w-5 h-5" />}
-          </button>
+            <section>
+              <h2 className="text-[21px] font-bold text-ink">Sizes and prices</h2>
+              <p className="text-[14px] text-ink-muted">
+                The old price is shown crossed out. Leave it empty if there is no offer.
+              </p>
+              {fieldErrors.variants && (
+                <p className="mt-2 text-[14px] text-coral">{fieldErrors.variants}</p>
+              )}
+
+              <div className="mt-3 space-y-3">
+                {form.variants.map((variant, index) => (
+                  <div key={variant._id ?? index} className="p-4 rounded-tile bg-surface-sunken">
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        { key: 'label', label: 'Size', placeholder: '1 kg' },
+                        { key: 'price', label: 'Price', placeholder: '132' },
+                        { key: 'mrp', label: 'Old price', placeholder: 'None' },
+                      ].map(({ key, label, placeholder }) => (
+                        <Field key={key} label={label}>
+                          <span className="relative block">
+                            {key !== 'label' && (
+                              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[16px] text-ink-muted">
+                                ₹
+                              </span>
+                            )}
+                            <input
+                              type={key === 'label' ? 'text' : 'number'}
+                              inputMode={key === 'label' ? undefined : 'decimal'}
+                              step={key === 'label' ? undefined : 'any'}
+                              value={variant[key]}
+                              onChange={(e) => setVariant(index, key, e.target.value)}
+                              placeholder={placeholder}
+                              className={cx(
+                                inputClass,
+                                'price-input !bg-surface-raised font-semibold tabular !pr-2',
+                                key === 'label' ? '!pl-3.5' : '!pl-7'
+                              )}
+                            />
+                          </span>
+                        </Field>
+                      ))}
+                    </div>
+                    <div className="mt-3 h-11 flex items-center gap-3">
+                      <Toggle
+                        checked={variant.isActive}
+                        onChange={(next) => setVariant(index, 'isActive', next)}
+                        label={`${variant.label || 'This size'} in stock`}
+                      />
+                      <span className="flex-1 text-[16px] font-semibold text-ink">
+                        {variant.isActive ? 'In stock' : 'Out of stock'}
+                      </span>
+                      {form.variants.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setForm((f) => ({
+                              ...f,
+                              variants: f.variants.filter((_, i) => i !== index),
+                            }))
+                          }
+                          aria-label={`Remove ${variant.label || 'this size'}`}
+                          className="press w-11 h-11 rounded-full bg-surface-raised text-ink-muted flex items-center justify-center"
+                        >
+                          <Trash2 className="w-[18px] h-[18px]" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setForm((f) => ({ ...f, variants: [...f.variants, emptyVariant()] }))
+                }
+                className="press mt-3 w-full h-14 rounded-full bg-surface-sunken text-ink text-[16px] font-semibold flex items-center justify-center gap-2"
+              >
+                <Plus className="w-5 h-5" />
+                Add another size
+              </button>
+            </section>
+
+            <div className="flex items-center gap-4">
+              <div className="flex-1">
+                <p className="text-[17px] font-semibold text-ink">Show on the shop</p>
+                <p className="text-[14px] text-ink-muted">
+                  Switch it off to hide the product and keep it here.
+                </p>
+              </div>
+              <Toggle
+                checked={form.isActive}
+                onChange={(next) => setField('isActive', next)}
+                label="Show on the shop"
+              />
+            </div>
+
+            {!isNew && (
+              <div>
+                <HoldButton
+                  onHold={handleDelete}
+                  onTap={() => toast('Keep holding to delete')}
+                  icon={<Trash2 className="w-5 h-5" />}
+                  doneLabel="Deleting"
+                  className="admin-delete"
+                  backgroundColor="rgb(var(--surface-sunken))"
+                  textColor="#E5484D"
+                  fillColor="#D6363B"
+                  radius={28}
+                  glow={false}
+                >
+                  Hold to delete
+                </HoldButton>
+                <p className="mt-2 text-center text-[14px] text-ink-muted">
+                  A deleted product cannot be brought back.
+                </p>
+              </div>
+            )}
+
+            <div className="sticky z-20 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] sm:bottom-4">
+              <Button type="submit" size="lg" fullWidth loading={saving} className="!h-[60px]">
+                {isNew ? 'Add to the shop' : 'Save'}
+              </Button>
+            </div>
+          </form>
         )}
       </div>
-    </form>
+    </>
   );
 };
 

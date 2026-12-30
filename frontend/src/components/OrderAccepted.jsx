@@ -244,7 +244,7 @@ const OrderAccepted = ({ orderNumber, onTrack, onHome }) => (
       <motion.button
         whileTap={tap}
         onClick={onHome}
-        className="w-full h-14 rounded-card text-ink text-[18px] font-semibold"
+        className="w-full h-14 rounded-full text-ink text-[18px] font-semibold"
       >
         Back to home
       </motion.button>

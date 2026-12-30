@@ -1,16 +1,17 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { SearchX, WifiOff, SlidersHorizontal } from '../components/icons';
+import { WifiOff, SlidersHorizontal, SearchX } from '../components/icons';
 
 import ProductCard, { PRODUCT_GRID, ProductCardSkeleton } from '../components/ProductCard';
 import { Bowl } from '../components/ProductPhoto';
+import TiltedCard from '../components/reactbits/TiltedCard';
 import SearchField from '../components/SearchField';
 import { useProducts } from '../hooks/useProducts';
 import { EmptyState, Button, WakingNotice, cx } from '../components/ui';
 import PageHeader, { BandButton } from '../components/PageHeader';
 import { MOODS } from '../lib/moods';
-import { gridContainer, pageIn, spring, tap } from '../lib/motion';
+import { spring, tap } from '../lib/motion';
 import { describeCategory, searchProducts } from '../lib/categories';
 
 /**
@@ -45,6 +46,7 @@ const Products = () => {
       if (!value || value === 'all') params.delete(key);
       else params.set(key, value);
       navigate(`/products${params.toString() ? `?${params}` : ''}`, { replace: true });
+      if (key === 'category') window.scrollTo(0, 0);
     },
     [location.search, navigate]
   );
@@ -94,7 +96,7 @@ const Products = () => {
   );
 
   return (
-    <motion.div {...pageIn} className="min-h-screen bg-surface pb-44 sm:pb-10">
+    <div className="min-h-screen bg-surface pb-44 sm:pb-10">
       {/* ── Header ───────────────────────────────────────────────────────── */}
       {/*
         Inside a category, back means the category grid -- not wherever history
@@ -189,7 +191,7 @@ const Products = () => {
           </div>
         ) : error ? (
           <EmptyState
-            icon={<WifiOff className="w-7 h-7" />}
+            icon={<WifiOff className="w-9 h-9 icon-big" />}
             title="Could not load the shop"
             message={error}
             action={<Button onClick={reload}>Try again</Button>}
@@ -202,40 +204,52 @@ const Products = () => {
               // shop front rather than a table.
               const wide = index === 0 || index === categories.length - 1;
               return (
-                <button
+                <TiltedCard
                   key={item._id}
-                  type="button"
-                  onClick={() => setParam('category', item.slug)}
-                  style={{ backgroundColor: mood }}
-                  className={cx(
-                    'press group relative h-[176px] sm:h-[220px] p-4 rounded-tile overflow-hidden text-left text-[#1d2419] flex flex-col justify-start',
-                    wide && 'col-span-2'
-                  )}
+                  className={cx('dept-tilt h-[176px] sm:h-[220px]', wide && 'col-span-2')}
+                  containerHeight=""
+                  imageWidth="100%"
+                  imageHeight="100%"
+                  radius={24}
+                  rotateAmplitude={wide ? 5 : 9}
+                  scaleOnHover={1.02}
+                  perspective={900}
+                  shadow={0.35}
+                  intro={false}
+                  gyroscope={false}
+                  showTooltip={false}
                 >
-                  <span className="relative z-10 block text-[20px] leading-[23px] font-bold">
-                    {item.name}
-                  </span>
-                  {item.nameHindi && (
-                    <span lang="hi" className="relative z-10 block text-[16px]">
-                      {item.nameHindi}
+                  <button
+                    type="button"
+                    onClick={() => setParam('category', item.slug)}
+                    style={{ backgroundColor: mood }}
+                    className="press group relative w-full h-full p-4 rounded-tile overflow-hidden text-left text-[#1d2419] flex flex-col justify-start"
+                  >
+                    <span className="relative z-10 block text-[20px] leading-[23px] font-bold">
+                      {item.name}
                     </span>
-                  )}
-                  <Bowl
-                    src={hero}
-                    className={cx(
-                      'bowl-lift absolute',
-                      wide
-                        ? '-right-2 -bottom-10 w-[230px] h-[230px] sm:w-[280px] sm:h-[280px]'
-                        : '-right-6 -bottom-9 w-[160px] h-[160px] sm:w-[200px] sm:h-[200px]'
+                    {item.nameHindi && (
+                      <span lang="hi" className="relative z-10 block text-[16px]">
+                        {item.nameHindi}
+                      </span>
                     )}
-                  />
-                </button>
+                    <Bowl
+                      src={hero}
+                      className={cx(
+                        'bowl-lift absolute',
+                        wide
+                          ? '-right-2 -bottom-10 w-[230px] h-[230px] sm:w-[280px] sm:h-[280px]'
+                          : '-right-6 -bottom-9 w-[160px] h-[160px] sm:w-[200px] sm:h-[200px]'
+                      )}
+                    />
+                  </button>
+                </TiltedCard>
               );
             })}
           </div>
         ) : filtered.length === 0 ? (
           <EmptyState
-            icon={<SearchX className="w-7 h-7" />}
+            icon={<SearchX className="w-9 h-9 icon-big" />}
             title="Nothing matched"
             message={
               search
@@ -249,20 +263,14 @@ const Products = () => {
             }
           />
         ) : (
-          <motion.div
-            key={category}
-            variants={gridContainer}
-            initial="initial"
-            animate="animate"
-            className={PRODUCT_GRID}
-          >
+          <div className={PRODUCT_GRID}>
             {filtered.map((product) => (
               <ProductCard key={product._id} product={product} />
             ))}
-          </motion.div>
+          </div>
         )}
       </div>
-    </motion.div>
+    </div>
   );
 };
 

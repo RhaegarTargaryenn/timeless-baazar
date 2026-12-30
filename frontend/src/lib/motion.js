@@ -26,13 +26,6 @@ export const fade = {
   transition: { duration: 0.18, ease: EASE },
 };
 
-/** Page-level enter. Small travel — a big slide on every route feels sluggish. */
-export const pageIn = {
-  initial: { opacity: 0, y: 8 },
-  animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.28, ease: EASE },
-};
-
 /**
  * Staggered grids.
  *

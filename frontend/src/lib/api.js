@@ -126,7 +126,10 @@ export const formatRupees = (paise) => {
   if (!Number.isFinite(paise)) return '—';
   const rupees = paise / 100;
   // Whole rupees are the norm here; only show paise when there are any.
-  return `₹${rupees % 1 === 0 ? rupees.toFixed(0) : rupees.toFixed(2)}`;
+  return `₹${rupees.toLocaleString('en-IN', {
+    minimumFractionDigits: rupees % 1 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  })}`;
 };
 
 export default api;

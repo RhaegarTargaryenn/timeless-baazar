@@ -68,7 +68,7 @@ const PWAInstallPrompt = () => {
           transition={{ duration: 0.28, ease: EASE }}
           role="dialog"
           aria-label="Install Timeless Baazar"
-          className="fixed inset-x-3 bottom-[calc(9.25rem+env(safe-area-inset-bottom))] sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[380px] z-30 rounded-card bg-surface-raised border border-line shadow-lift p-3 flex items-center gap-3"
+          className="fixed inset-x-3 bottom-[calc(9.25rem+env(safe-area-inset-bottom))] sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[380px] z-30 rounded-tile bg-surface-raised border border-line shadow-lift py-3 pl-4 pr-3 flex items-center gap-3"
         >
           <Download className="w-5 h-5 shrink-0 text-brand-600 dark:text-brand-400" />
           <p className="flex-1 min-w-0 text-[14px] leading-[18px] text-ink">
@@ -78,7 +78,7 @@ const PWAInstallPrompt = () => {
             type="button"
             whileTap={tap}
             onClick={handleInstall}
-            className="h-10 px-4 rounded-[10px] bg-brand-600 text-white text-[14px] font-semibold"
+            className="h-11 px-5 rounded-full bg-brand-600 text-white text-[14px] font-semibold"
           >
             Install
           </motion.button>
@@ -86,7 +86,7 @@ const PWAInstallPrompt = () => {
             type="button"
             onClick={close}
             aria-label="Not now"
-            className="w-10 h-10 -mr-2 -ml-2 shrink-0 flex items-center justify-center text-ink-muted"
+            className="press w-11 h-11 -mr-2 -ml-2 shrink-0 flex items-center justify-center text-ink-muted"
           >
             <X className="w-4 h-4" />
           </button>

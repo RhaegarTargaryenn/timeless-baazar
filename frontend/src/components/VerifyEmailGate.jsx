@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, MailCheck, RefreshCw } from './icons';
+import { ChevronLeft, RefreshCw, MailCheck } from './icons';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { MOODS } from '../lib/moods';
@@ -68,7 +68,7 @@ const VerifyEmailGate = () => {
       }
       picture={
         <span className="mt-16 sm:mt-24 w-[104px] h-[104px] rounded-full bg-white flex items-center justify-center">
-          <MailCheck className="w-14 h-14" weight="duotone" />
+          <MailCheck className="w-14 h-14 icon-big" />
         </span>
       }
       title="Confirm your email"

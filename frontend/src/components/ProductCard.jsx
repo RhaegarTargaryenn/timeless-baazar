@@ -18,7 +18,7 @@ export const Price = ({ paise, className }) => {
 
   return (
     <span className={cx('font-bold text-ink tabular leading-none', className)}>
-      ₹{Math.floor(paise / 100)}
+      ₹{Math.floor(paise / 100).toLocaleString('en-IN')}
       {paisePart > 0 && (
         <sup className="text-[0.65em] font-bold ml-px">{String(paisePart).padStart(2, '0')}</sup>
       )}
@@ -177,7 +177,7 @@ const ProductCard = memo(({ product, wide = false, note }) => {
             </div>
           )}
           {hasDiscount && !wide && (
-            <span className="absolute top-3 left-3 px-2 py-1 rounded-lg bg-ink text-surface text-[12px] leading-none font-semibold">
+            <span className="absolute top-3 left-3 px-2.5 py-1.5 rounded-full bg-ink text-surface text-[12px] leading-none font-semibold">
               {Math.round(((variant.mrp - variant.price) / variant.mrp) * 100)}% off
             </span>
           )}

@@ -1,25 +1,31 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Plus, Search, Eye, EyeOff, Pencil, Check, X, Loader2, PackageX } from '../../components/icons';
+import { Plus, Pencil, Check, X, Loader2, SearchX, WifiOff } from '../../components/icons';
 import toast from 'react-hot-toast';
 
-import { api, formatRupees, paiseToRupees, rupeesToPaise } from '../../lib/api';
-import { expireCatalogue } from '../../lib/catalogue';
-import { haptic } from '../../lib/haptics';
-import { spring, gridContainer, gridItem } from '../../lib/motion';
+import PageHeader from '../../components/PageHeader';
+import { Price } from '../../components/ProductCard';
+import ProductPhoto from '../../components/ProductPhoto';
+import SearchField from '../../components/SearchField';
 import {
-  Skeleton,
   Button,
   EmptyState,
   Table,
-  THead,
   TBody,
-  TR,
-  TH,
   TD,
+  TH,
+  THead,
+  TR,
   cx,
 } from '../../components/ui';
+import { api, formatRupees, paiseToRupees, rupeesToPaise } from '../../lib/api';
+import { describeCategory, searchProducts } from '../../lib/categories';
+import { expireCatalogue } from '../../lib/catalogue';
+import { haptic } from '../../lib/haptics';
+import { MOODS } from '../../lib/moods';
+import { gridContainer, gridItem } from '../../lib/motion';
+import { Body, DepartmentChips, Filter, RowsSkeleton, Toggle, useWide } from './kit';
 
 /**
  * Edit one variant's price without leaving the list.
@@ -67,7 +73,7 @@ const PriceCell = ({ product, variant, onSaved }) => {
       });
 
       expireCatalogue();
-      toast.success(`${product.name} — ${variant.label} is now ${formatRupees(paise)}`);
+      toast.success(`${product.name}, ${variant.label} is now ${formatRupees(paise)}`);
       onSaved(updated);
       setEditing(false);
     } catch (error) {
@@ -81,49 +87,55 @@ const PriceCell = ({ product, variant, onSaved }) => {
   if (!editing) {
     return (
       <button
-        onClick={() => setEditing(true)}
-        className="group flex items-baseline gap-1.5 px-2.5 py-1.5 -mx-1 rounded-lg hover:bg-surface-sunken transition-colors"
+        type="button"
+        onClick={() => {
+          haptic('tap');
+          setEditing(true);
+        }}
+        aria-label={`Change the price of ${product.name}, ${variant.label}`}
+        className="press h-11 px-4 rounded-full bg-surface-raised flex items-center gap-2"
       >
-        <span className="text-[11px] text-ink-muted">{variant.label}</span>
-        <span className="text-sm font-bold text-ink tabular-nums">
-          {formatRupees(variant.price)}
-        </span>
-        <Pencil className="w-3 h-3 text-ink-faint group-hover:text-brand-600 transition-colors" />
+        <span className="text-[14px] text-ink-muted">{variant.label}</span>
+        <Price paise={variant.price} className="text-[17px]" />
       </button>
     );
   }
 
   return (
-    <div className="flex items-center gap-1">
-      <span className="text-[11px] text-ink-muted w-10">{variant.label}</span>
-      <div className="relative">
-        <span className="absolute left-2 top-1/2 -translate-y-1/2 text-sm text-ink-faint">₹</span>
+    <div className="flex items-center gap-1.5">
+      <label className="h-11 pl-4 pr-1 rounded-full bg-surface-raised ring-2 ring-brand-600 flex items-center gap-1.5">
+        <span className="text-[14px] text-ink-muted whitespace-nowrap">{variant.label}</span>
+        <span className="text-[17px] font-bold text-ink">₹</span>
         <input
           type="number"
           inputMode="decimal"
           autoFocus
+          onFocus={(event) => event.target.select()}
           value={value}
-          onChange={(e) => setValue(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') save();
-            if (e.key === 'Escape') cancel();
+          onChange={(event) => setValue(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') save();
+            if (event.key === 'Escape') cancel();
           }}
           disabled={saving}
-          className="w-24 pl-6 pr-2 py-1.5 text-sm font-bold tabular-nums border-2 border-brand-600 rounded-lg bg-surface-raised text-ink focus:outline-none focus:ring-2 focus:ring-brand-500/25"
+          aria-label={`New price for ${product.name}, ${variant.label}, in rupees`}
+          className="price-input w-[76px] h-9 bg-transparent text-[17px] font-bold tabular text-ink focus:outline-none"
         />
-      </div>
+      </label>
       <button
+        type="button"
         onClick={save}
         disabled={saving}
-        className="p-1.5 rounded-lg bg-brand-600 text-white disabled:opacity-50"
+        className="press w-11 h-11 rounded-full bg-brand-600 text-white flex items-center justify-center disabled:opacity-60"
         aria-label="Save price"
       >
-        {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+        {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Check className="w-5 h-5" />}
       </button>
       <button
+        type="button"
         onClick={cancel}
         disabled={saving}
-        className="p-1.5 rounded-lg bg-surface-sunken text-ink-muted"
+        className="press w-11 h-11 rounded-full bg-surface-raised text-ink-muted flex items-center justify-center"
         aria-label="Cancel"
       >
         <X className="w-4 h-4" />
@@ -132,238 +144,121 @@ const PriceCell = ({ product, variant, onSaved }) => {
   );
 };
 
+const Prices = ({ product, onChanged }) => (
+  <div className="flex flex-wrap items-center gap-1.5">
+    {product.variants.map((variant) => (
+      <PriceCell key={variant._id} product={product} variant={variant} onSaved={onChanged} />
+    ))}
+  </div>
+);
+
 /**
- * The show/hide toggle, shared by the phone card and the desktop table.
- *
- * It goes through the dedicated `/visibility` route rather than a general
- * PATCH, so flipping a switch can never carry a stale form's fields along with
- * it and overwrite a price.
+ * Whether customers can see it. This goes through the dedicated `/visibility`
+ * route rather than a general PATCH, so flipping a switch can never carry a
+ * stale form's fields along with it and overwrite a price.
  */
-const useProductVisibility = (product, onChanged) => {
-  const [toggling, setToggling] = useState(false);
+const OnShop = ({ product, onChanged }) => (
+  <Toggle
+    checked={product.isActive}
+    label={`${product.name} on the shop`}
+    onChange={async (next) => {
+      try {
+        await api.patch(`/products/${product._id}/visibility`, { isActive: next });
+        expireCatalogue();
+        toast.success(next ? `${product.name} is on the shop` : `${product.name} is hidden`);
+        onChanged({ ...product, isActive: next });
+      } catch (error) {
+        toast.error(error.message);
+      }
+    }}
+  />
+);
 
-  const toggleVisibility = async () => {
-    setToggling(true);
-    try {
-      const next = !product.isActive;
-      await api.patch(`/products/${product._id}/visibility`, { isActive: next });
-      expireCatalogue();
-      toast.success(next ? `${product.name} is now on the shop` : `${product.name} hidden`);
-      onChanged({ ...product, isActive: next });
-    } catch (error) {
-      toast.error(error.message);
-    } finally {
-      setToggling(false);
-    }
-  };
+const Photo = ({ product, className }) => (
+  <ProductPhoto
+    src={product.images?.[0]}
+    className={cx(
+      'shrink-0 rounded-2xl transition-[filter,opacity] duration-200',
+      !product.isActive && 'grayscale opacity-50',
+      className
+    )}
+  />
+);
 
-  return { toggleVisibility, toggling };
-};
-
-const ProductRow = ({ product, onChanged }) => {
-  const { toggleVisibility, toggling } = useProductVisibility(product, onChanged);
-
-  return (
-    <motion.div
-      variants={gridItem}
-      layout
-      transition={spring.layout}
-      className={cx(
-        'bg-surface-raised rounded-2xl border p-3 transition-colors',
-        product.isActive ? 'border-line' : 'border-dashed border-line bg-surface-sunken/60'
-      )}
-    >
-      <div className="flex gap-3">
-        <div className="w-16 h-16 rounded-xl bg-surface-sunken overflow-hidden shrink-0">
-          {product.images?.[0] ? (
-            <img
-              src={product.images[0]}
-              alt=""
-              loading="lazy"
-              className={`w-full h-full object-cover ${product.isActive ? '' : 'opacity-40 grayscale'}`}
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center text-ink-faint">
-              <PackageX className="w-6 h-6" />
-            </div>
-          )}
-        </div>
-
-        <div className="flex-1 min-w-0">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <h3 className="text-sm font-bold text-ink truncate">
-                {product.name}
-              </h3>
-              <p className="text-[11px] text-ink-muted truncate">
-                {product.nameHindi || product.category?.name}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-1 shrink-0">
-              <button
-                onClick={toggleVisibility}
-                disabled={toggling}
-                title={product.isActive ? 'Hide from shop' : 'Show on shop'}
-                className={`p-2 rounded-lg transition-colors disabled:opacity-50 ${
-                  product.isActive
-                    ? 'text-brand-600 hover:bg-surface-sunken'
-                    : 'text-ink-faint hover:bg-surface-sunken'
-                }`}
-              >
-                {toggling ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : product.isActive ? (
-                  <Eye className="w-4 h-4" />
-                ) : (
-                  <EyeOff className="w-4 h-4" />
-                )}
-              </button>
-              <Link
-                to={`/admin/products/${product._id}`}
-                title="Edit"
-                className="p-2 rounded-lg text-ink-muted hover:bg-surface-sunken transition-colors"
-              >
-                <Pencil className="w-4 h-4" />
-              </Link>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5">
-            {product.variants.map((variant) => (
-              <PriceCell
-                key={variant._id}
-                product={product}
-                variant={variant}
-                onSaved={onChanged}
-              />
-            ))}
-          </div>
-
-          {!product.isActive && (
-            <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1.5 font-medium">
-              Hidden — customers cannot see this
-            </p>
-          )}
-        </div>
-      </div>
-    </motion.div>
-  );
-};
+const ProductRow = ({ product, onChanged }) => (
+  <motion.article variants={gridItem} className="p-3 rounded-tile bg-surface-sunken">
+    <div className="flex items-center gap-3">
+      <Link
+        to={`/admin/products/${product._id}`}
+        aria-label={`Edit ${product.name}`}
+        className="press flex-1 min-w-0 flex items-center gap-3"
+      >
+        <Photo product={product} className="w-[72px]" />
+        <span className="min-w-0">
+          <span className="block text-[17px] leading-[21px] font-bold text-ink line-clamp-2">
+            {product.name}
+          </span>
+          <span className="block text-[14px] text-ink-muted truncate">
+            {product.isActive ? product.nameHindi || product.category?.name : 'Hidden from the shop'}
+          </span>
+        </span>
+      </Link>
+      <OnShop product={product} onChanged={onChanged} />
+    </div>
+    <div className="mt-3">
+      <Prices product={product} onChanged={onChanged} />
+    </div>
+  </motion.article>
+);
 
 /**
- * The catalogue as a table, for a desktop.
- *
- * The phone cards stay: this is the alternative shown from `lg` up, where two
- * fixed-height cards side by side leave most of a 1280px screen empty and the
- * client scrolls 71 products a handful at a time. A row per product puts far
- * more of the catalogue in one screenful, which is what "arhar dal is 140 now"
- * actually needs.
- *
- * `PriceCell` is reused rather than reimplemented -- editing a price in place
- * is this screen's entire reason for existing, and a second copy of that
- * behaviour would be a second thing to keep correct.
+ * The catalogue as a table, for a desktop: a row per product puts far more of
+ * it in one screenful, which is what "arhar dal is 140 now" needs.
  */
 const ProductTable = ({ products, onChanged }) => (
   <Table>
     <THead>
       <TR>
-        <TH className="w-14" />
         <TH>Product</TH>
-        <TH>Category</TH>
+        <TH>Department</TH>
         <TH>Prices</TH>
-        <TH align="center">On shop</TH>
-        <TH align="right">Edit</TH>
+        <TH>On the shop</TH>
+        <TH />
       </TR>
     </THead>
     <TBody>
       {products.map((product) => (
-        <ProductTableRow key={product._id} product={product} onChanged={onChanged} />
+        <TR key={product._id}>
+          <TD>
+            <div className="flex items-center gap-3">
+              <Photo product={product} className="w-14" />
+              <div className="min-w-0">
+                <p className="text-[16px] font-semibold">{product.name}</p>
+                <p className="text-[14px] text-ink-muted">{product.nameHindi}</p>
+              </div>
+            </div>
+          </TD>
+          <TD className="text-ink-muted">{describeCategory(product.category).short}</TD>
+          <TD>
+            <Prices product={product} onChanged={onChanged} />
+          </TD>
+          <TD>
+            <OnShop product={product} onChanged={onChanged} />
+          </TD>
+          <TD align="right">
+            <Link
+              to={`/admin/products/${product._id}`}
+              aria-label={`Edit ${product.name}`}
+              className="press inline-flex w-11 h-11 rounded-full bg-surface-raised items-center justify-center text-ink"
+            >
+              <Pencil className="w-[18px] h-[18px]" />
+            </Link>
+          </TD>
+        </TR>
       ))}
     </TBody>
   </Table>
 );
-
-const ProductTableRow = ({ product, onChanged }) => {
-  const { toggleVisibility, toggling } = useProductVisibility(product, onChanged);
-
-  return (
-    <TR className={cx(!product.isActive && 'bg-surface-sunken/50')}>
-      <TD>
-        <div className="w-10 h-10 rounded-lg bg-surface-sunken overflow-hidden">
-          {product.images?.[0] ? (
-            <img
-              src={product.images[0]}
-              alt=""
-              loading="lazy"
-              className={cx(
-                'w-full h-full object-cover',
-                !product.isActive && 'opacity-40 grayscale'
-              )}
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center text-ink-faint">
-              <PackageX className="w-4 h-4" />
-            </div>
-          )}
-        </div>
-      </TD>
-
-      <TD className="min-w-[200px]">
-        <p className="font-semibold text-ink truncate">{product.name}</p>
-        {product.nameHindi && (
-          <p className="text-[12px] text-ink-muted truncate">{product.nameHindi}</p>
-        )}
-      </TD>
-
-      <TD className="text-ink-muted whitespace-nowrap">{product.category?.name ?? '—'}</TD>
-
-      {/* Every size on one line, each editable where it stands. */}
-      <TD>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          {product.variants.map((variant) => (
-            <PriceCell
-              key={variant._id}
-              product={product}
-              variant={variant}
-              onSaved={onChanged}
-            />
-          ))}
-        </div>
-      </TD>
-
-      <TD align="center">
-        <button
-          onClick={toggleVisibility}
-          disabled={toggling}
-          title={product.isActive ? 'Hide from shop' : 'Show on shop'}
-          className={cx(
-            'p-2 rounded-lg transition-colors disabled:opacity-50 hover:bg-surface-sunken',
-            product.isActive ? 'text-brand-600' : 'text-ink-faint'
-          )}
-        >
-          {toggling ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : product.isActive ? (
-            <Eye className="w-4 h-4" />
-          ) : (
-            <EyeOff className="w-4 h-4" />
-          )}
-        </button>
-      </TD>
-
-      <TD align="right">
-        <Link
-          to={`/admin/products/${product._id}`}
-          title="Edit"
-          className="inline-flex p-2 rounded-lg text-ink-muted hover:bg-surface-sunken transition-colors"
-        >
-          <Pencil className="w-4 h-4" />
-        </Link>
-      </TD>
-    </TR>
-  );
-};
 
 const AdminProducts = () => {
   const [products, setProducts] = useState([]);
@@ -373,6 +268,7 @@ const AdminProducts = () => {
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [visibility, setVisibility] = useState('all'); // all | live | hidden
+  const wide = useWide();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -407,17 +303,8 @@ const AdminProducts = () => {
     );
   }, []);
 
-  const matchesSearch = useCallback(
-    (product) => {
-      const query = search.trim().toLowerCase();
-      if (!query) return true;
-      return (
-        product.name.toLowerCase().includes(query) ||
-        (product.nameHindi ?? '').includes(search.trim())
-      );
-    },
-    [search]
-  );
+  // The shop's own search, so "chawal" finds rice here too.
+  const found = useMemo(() => searchProducts(products, search), [products, search]);
 
   const matchesVisibility = useCallback(
     (product) => {
@@ -430,13 +317,12 @@ const AdminProducts = () => {
 
   const filtered = useMemo(
     () =>
-      products.filter(
+      found.filter(
         (product) =>
           matchesVisibility(product) &&
-          matchesSearch(product) &&
           (categoryFilter === 'all' || product.category?.slug === categoryFilter)
       ),
-    [products, matchesVisibility, matchesSearch, categoryFilter]
+    [found, matchesVisibility, categoryFilter]
   );
 
   const visibilityCounts = useMemo(
@@ -449,7 +335,7 @@ const AdminProducts = () => {
   );
 
   /**
-   * How many products each category pill would show **given the filter above
+   * How many products each department chip would show **given the filter above
    * it**, not in the catalogue overall.
    *
    * This is what makes the two rows one control rather than two unrelated ones:
@@ -459,213 +345,120 @@ const AdminProducts = () => {
    */
   const categoryCounts = useMemo(() => {
     const counts = { all: 0 };
-    for (const product of products) {
-      if (!matchesVisibility(product) || !matchesSearch(product)) continue;
+    for (const product of found) {
+      if (!matchesVisibility(product)) continue;
       counts.all += 1;
       const slug = product.category?.slug;
       if (slug) counts[slug] = (counts[slug] ?? 0) + 1;
     }
     return counts;
-  }, [products, matchesVisibility, matchesSearch]);
+  }, [found, matchesVisibility]);
 
   // A category with nothing in it under the current filter is noise, so it goes
   // -- unless it is the one selected, which must stay visible to be undone.
   const visibleCategories = useMemo(
     () =>
-      categories.filter(
-        (category) => (categoryCounts[category.slug] ?? 0) > 0 || categoryFilter === category.slug
-      ),
+      categories
+        .map((category) => ({ ...category, count: categoryCounts[category.slug] ?? 0 }))
+        .filter((category) => category.count > 0 || categoryFilter === category.slug),
     [categories, categoryCounts, categoryFilter]
   );
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-ink">Products</h1>
-          <p className="text-xs text-ink-muted mt-0.5">
-            {products.length} total
-            {visibilityCounts.hidden > 0 && ` · ${visibilityCounts.hidden} hidden`}
-          </p>
-        </div>
-        <Link
-          to="/admin/products/new"
-          onClick={() => haptic('tap')}
-          className="flex items-center gap-1.5 px-4 py-2.5 bg-brand-600 text-white text-sm font-bold rounded-xl shadow-brand active:shadow-press shrink-0"
-        >
-          <Plus className="w-4 h-4" />
-          Add
-        </Link>
-      </div>
-
-      <div className="bg-brand-50 dark:bg-brand-950/40 border border-brand-200 dark:border-brand-900 rounded-xl px-3.5 py-2.5">
-        <p className="text-xs text-brand-800 dark:text-brand-300">
-          Tap any price to change it. Changes appear on the shop straight away.
-        </p>
-      </div>
-
-      <div className="relative">
-        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-faint" />
-        <input
-          type="search"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search products..."
-          className="w-full pl-10 pr-4 py-3 text-sm bg-surface-raised border border-line rounded-xl text-ink placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-brand-500/25 focus:border-brand-600"
-        />
-      </div>
-
-      {/*
-        Two levels, and the order matters.
-
-        The old screen ran visibility and category as one long scrolling row
-        with a divider between them, so two unrelated questions looked like one
-        list and the category pills were usually off-screen. Now the primary
-        cut -- is this on the shop or not -- is a fixed segmented control that
-        is always fully visible, and the categories sit under it as a scrolling
-        row whose counts follow whatever it is set to.
-      */}
-      <div className="grid grid-cols-3 gap-1 p-1 bg-surface-sunken rounded-xl">
-        {[
-          { id: 'all', label: 'All' },
-          { id: 'live', label: 'On shop' },
-          { id: 'hidden', label: 'Hidden' },
-        ].map(({ id, label }) => {
-          const active = visibility === id;
-          return (
-            <button
-              key={id}
-              onClick={() => {
-                if (!active) haptic('tap');
-                setVisibility(id);
-              }}
-              className={cx(
-                'relative h-9 rounded-lg text-xs font-bold transition-colors',
-                active ? 'text-white' : 'text-ink-muted'
-              )}
-            >
-              {active && (
-                <motion.span
-                  layoutId="admin-visibility-pill"
-                  transition={spring.layout}
-                  className="absolute inset-0 rounded-lg bg-forest"
-                />
-              )}
-              <span className="relative">
-                {label}
-                {visibilityCounts[id] > 0 && (
-                  <span className={cx('ml-1 tabular', active ? 'text-white/60' : 'text-ink-faint')}>
-                    {visibilityCounts[id]}
-                  </span>
-                )}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="flex gap-2 overflow-x-auto scrollbar-hide -mx-4 px-4">
-        {[{ slug: 'all', name: 'Every category' }, ...visibleCategories].map((category) => {
-          const active = categoryFilter === category.slug;
-          const count = categoryCounts[category.slug] ?? 0;
-          return (
-            <button
-              key={category.slug}
-              onClick={() => {
-                if (!active) haptic('tap');
-                setCategoryFilter(category.slug);
-              }}
-              className={cx(
-                'px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors shrink-0',
-                active
-                  ? 'bg-brand-600 text-white'
-                  : 'bg-surface-raised text-ink-muted border border-line'
-              )}
-            >
-              {category.name}
-              {count > 0 && (
-                <span className={cx('ml-1.5 tabular', active ? 'text-white/70' : 'text-ink-faint')}>
-                  {count}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      {loading ? (
-        <div
-          className="grid grid-cols-1 md:grid-cols-2 gap-2.5"
-          role="status"
-          aria-label="Loading products"
-        >
-          {Array.from({ length: 6 }).map((_, index) => (
-            <Skeleton
-              key={index}
-              className="h-[104px] rounded-2xl"
-              style={{ opacity: 1 - index * 0.12 }}
-            />
-          ))}
-        </div>
-      ) : error ? (
-        <div className="text-center py-16">
-          <p className="text-sm text-ink-muted mb-4">{error}</p>
-          <Button size="sm" onClick={load}>
-            Try again
-          </Button>
-        </div>
-      ) : filtered.length === 0 ? (
-        <EmptyState
-          icon={<PackageX className="w-7 h-7" />}
-          title="Nothing matches"
-          message={
-            search.trim()
-              ? `No product is called "${search.trim()}".`
-              : 'Try a different filter.'
-          }
-          action={
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => {
-                setSearch('');
-                setCategoryFilter('all');
-                setVisibility('all');
-              }}
-            >
-              Clear filters
-            </Button>
-          }
-        />
-      ) : (
-        <>
-          <p className="text-xs text-ink-faint">
-            Showing {filtered.length} of {products.length}
-          </p>
-
-          {/*
-            Two columns from `md` up. These cards are a fixed height and only
-            about 400px of content wide, so a single column on a tablet or the
-            client's laptop left most of the screen empty and made them scroll
-            through 71 products one at a time.
-          */}
-          <motion.div
-            variants={gridContainer}
-            initial="initial"
-            animate="animate"
-            className="grid grid-cols-1 md:grid-cols-2 gap-2.5 lg:hidden"
+    <>
+      <PageHeader
+        title="Products"
+        mood={MOODS.mint}
+        back={false}
+        wide
+        right={
+          <Link
+            to="/admin/products/new"
+            onClick={() => haptic('tap')}
+            className="press h-11 pl-3.5 pr-5 rounded-full bg-[#1d2419] text-white text-[16px] font-semibold flex items-center gap-1.5"
           >
-            {filtered.map((product) => (
-              <ProductRow key={product._id} product={product} onChanged={handleChanged} />
-            ))}
-          </motion.div>
+            <Plus className="w-5 h-5" />
+            Add
+          </Link>
+        }
+      />
+      <Body className="space-y-3">
+        <div className="grid gap-3 lg:grid-cols-2 lg:items-center">
+          <SearchField value={search} onChange={setSearch} />
+          <Filter
+            label="On the shop or hidden"
+            options={[
+              { id: 'all', label: 'All', count: visibilityCounts.all },
+              { id: 'live', label: 'On the shop', count: visibilityCounts.live },
+              { id: 'hidden', label: 'Hidden', count: visibilityCounts.hidden },
+            ]}
+            value={visibility}
+            onChange={setVisibility}
+          />
+        </div>
 
-          <div className="hidden lg:block">
-            <ProductTable products={filtered} onChanged={handleChanged} />
-          </div>
-        </>
-      )}
-    </div>
+        {/* The counts here follow the choice above. */}
+        <DepartmentChips
+          id="admin-products"
+          categories={visibleCategories}
+          all={{ count: categoryCounts.all }}
+          value={categoryFilter}
+          onChange={setCategoryFilter}
+          className="-mx-4 px-4"
+        />
+
+        {loading ? (
+          <RowsSkeleton label="Loading products" className="h-[140px] lg:h-[80px]" />
+        ) : error ? (
+          <EmptyState
+            icon={<WifiOff className="w-9 h-9 icon-big" />}
+            title="Could not load the products"
+            message={error}
+            action={<Button onClick={load}>Try again</Button>}
+          />
+        ) : filtered.length === 0 ? (
+          <EmptyState
+            icon={<SearchX className="w-9 h-9 icon-big" />}
+            title="Nothing here"
+            message={
+              search.trim() ? `No product matches "${search.trim()}".` : 'Try another choice above.'
+            }
+            action={
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setSearch('');
+                  setCategoryFilter('all');
+                  setVisibility('all');
+                }}
+              >
+                Show everything
+              </Button>
+            }
+          />
+        ) : (
+          <>
+            <p className="px-1 text-[14px] text-ink-muted">
+              Tap a price to change it. The shop shows it straight away.
+            </p>
+            {wide ? (
+              <ProductTable products={filtered} onChanged={handleChanged} />
+            ) : (
+              <motion.div
+                variants={gridContainer}
+                initial="initial"
+                animate="animate"
+                className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start"
+              >
+                {filtered.map((product) => (
+                  <ProductRow key={product._id} product={product} onChanged={handleChanged} />
+                ))}
+              </motion.div>
+            )}
+          </>
+        )}
+      </Body>
+    </>
   );
 };
 

@@ -5,20 +5,25 @@ import {
   ResponsiveContainer,
   AreaChart,
   Area,
-  BarChart,
-  Bar,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
-  Cell,
 } from 'recharts';
 
-import { Receipt, Package, Clock, WifiOff, ArrowRight } from '../../components/icons';
-import { api, formatRupees } from '../../lib/api';
+import { Package, Store, WifiOff } from '../../components/icons';
+import ProductPhoto from '../../components/ProductPhoto';
+import Rupees from '../../components/Rupees';
+import Counter from '../../components/reactbits/Counter';
+import { Skeleton, EmptyState, Button } from '../../components/ui';
 import { useTheme } from '../../context/ThemeContext';
-import { Skeleton, EmptyState, Button, cx } from '../../components/ui';
-import { gridContainer, gridItem } from '../../lib/motion';
+import { api, formatRupees } from '../../lib/api';
+import { fetchCatalogue, peekCatalogue } from '../../lib/catalogue';
+import { MOODS } from '../../lib/moods';
+import { EASE } from '../../lib/motion';
+import { useThemeColor } from '../../lib/useThemeColor';
+import { AdminActions } from './AdminLayout';
+import { Body } from './kit';
 
 /**
  * The shop's dashboard, at `/admin`.
@@ -53,24 +58,22 @@ import { gridContainer, gridItem } from '../../lib/motion';
  */
 const PALETTE = {
   light: {
-    revenue: '#45945F', // brand-700 -- darker than brand-600, which fails 3:1 on white
-    bar: '#45945F',
+    revenue: '#0C783D', // brand-600
     pending: '#B45309',
-    done: '#45945F',
+    done: '#0C783D',
     void: '#B02532',
-    grid: '#E2E2E2',
-    axis: '#7C7C7C',
+    grid: '#D8DED2',
+    axis: '#5C6656',
     tooltipBg: '#FFFFFF',
   },
   dark: {
     revenue: '#5FBA83',
-    bar: '#5FBA83',
     pending: '#D97706',
     done: '#5FBA83',
     void: '#E5484D',
-    grid: '#2A2F3A',
-    axis: '#8B8B8B',
-    tooltipBg: '#1A1E26',
+    grid: '#3A453A',
+    axis: '#A5B0A2',
+    tooltipBg: '#1B211B',
   },
 };
 
@@ -88,71 +91,43 @@ const shortDay = (iso) => {
   });
 };
 
-/**
- * A headline number.
- *
- * Not a chart, deliberately: "how many orders are waiting" is one value with no
- * shape to it, and a sparkline beside it would be decoration competing with the
- * number the client came to read.
- */
-const StatTile = ({ label, value, sub, icon, tone = 'default', to }) => {
-  const body = (
-    <>
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[12px] font-semibold uppercase tracking-wide text-ink-faint">
-          {label}
-        </p>
-        <span
-          className={cx(
-            'w-7 h-7 rounded-lg flex items-center justify-center shrink-0',
-            tone === 'attention'
-              ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400'
-              : 'bg-surface-sunken text-ink-faint'
-          )}
-        >
-          {icon}
-        </span>
-      </div>
+/** A number that rolls into place, as prices do in the shop. */
+const Rolling = ({ value }) => (
+  <Counter value={value} fontSize="1em" duration={0.7} bounce={0.1} stagger={0.03} intro={false} />
+);
 
-      <p className="mt-2 text-[26px] font-bold text-ink tabular leading-none">{value}</p>
-      {sub && <p className="mt-1.5 text-[12px] text-ink-muted">{sub}</p>}
-    </>
-  );
+/** A big coloured door to another screen, with the number that sends you there. */
+const Door = ({ to, value, label, hint, mood, icon: Icon }) => (
+  <Link
+    to={to}
+    style={{ backgroundColor: mood }}
+    className="press relative h-[152px] p-4 rounded-tile overflow-hidden text-[#1d2419] flex flex-col"
+  >
+    <span className="text-[44px] leading-[44px] font-bold tabular">
+      <Rolling value={value} />
+    </span>
+    <span className="mt-1.5 text-[18px] leading-[22px] font-bold">{label}</span>
+    <span className="text-[14px]">{hint}</span>
+    <Icon className="icon-big absolute right-3 bottom-3 w-[52px] h-[52px]" />
+  </Link>
+);
 
-  const className =
-    'block bg-surface-raised border border-line rounded-card p-4 transition-colors';
+/** A quiet number: worth knowing, nothing to do about it. */
+const Quiet = ({ label, paise, hint }) => (
+  <div className="p-4 rounded-tile bg-surface-sunken lg:h-[152px] lg:flex lg:flex-col lg:justify-center">
+    <p className="text-[14px] text-ink-muted">{label}</p>
+    <p className="mt-1.5 text-[26px] leading-[28px] font-bold text-ink tabular">
+      <Rupees paise={paise} />
+    </p>
+    <p className="mt-1 text-[14px] text-ink-muted">{hint}</p>
+  </div>
+);
 
-  return to ? (
-    <motion.div variants={gridItem}>
-      <Link to={to} className={cx(className, 'hover:border-brand-300')}>
-        {body}
-      </Link>
-    </motion.div>
-  ) : (
-    <motion.div variants={gridItem} className={className}>
-      {body}
-    </motion.div>
-  );
-};
-
-const Panel = ({ title, hint, action, actionTo, children }) => (
-  <section className="bg-surface-raised border border-line rounded-card p-4">
-    <div className="flex items-baseline justify-between gap-3 mb-4">
-      <div>
-        <h2 className="text-[15px] font-bold text-ink">{title}</h2>
-        {hint && <p className="text-[12px] text-ink-muted mt-0.5">{hint}</p>}
-      </div>
-      {action && (
-        <Link
-          to={actionTo}
-          className="shrink-0 inline-flex items-center gap-1 text-[13px] font-semibold text-brand-600"
-        >
-          {action}
-          <ArrowRight className="w-3.5 h-3.5" />
-        </Link>
-      )}
-    </div>
-    {children}
+const Panel = ({ title, hint, children }) => (
+  <section className="p-4 sm:p-5 rounded-tile bg-surface-sunken">
+    <h2 className="text-[21px] font-bold text-ink">{title}</h2>
+    {hint && <p className="text-[14px] text-ink-muted">{hint}</p>}
+    <div className="mt-4">{children}</div>
   </section>
 );
 
@@ -168,12 +143,12 @@ const ChartTooltip = ({ active, payload, label, colors, format }) => {
 
   return (
     <div
-      className="rounded-xl border border-line px-3 py-2 shadow-lift"
+      className="rounded-2xl px-3.5 py-2.5 shadow-lift"
       style={{ background: colors.tooltipBg }}
     >
-      <p className="text-[12px] font-semibold text-ink">{label}</p>
+      <p className="text-[14px] font-semibold text-ink">{label}</p>
       {payload.map((entry) => (
-        <p key={entry.name} className="text-[12px] text-ink-muted tabular">
+        <p key={entry.name} className="text-[14px] text-ink-muted tabular">
           {format(entry)}
         </p>
       ))}
@@ -203,13 +178,13 @@ const RevenueChart = ({ series, colors }) => (
         <XAxis
           dataKey="date"
           tickFormatter={shortDay}
-          tick={{ fontSize: 11, fill: colors.axis }}
+          tick={{ fontSize: 13, fill: colors.axis }}
           axisLine={false}
           tickLine={false}
           minTickGap={28}
         />
         <YAxis
-          tick={{ fontSize: 11, fill: colors.axis }}
+          tick={{ fontSize: 13, fill: colors.axis }}
           axisLine={false}
           tickLine={false}
           width={52}
@@ -224,9 +199,7 @@ const RevenueChart = ({ series, colors }) => (
               label={props.label ? shortDay(props.label) : ''}
               colors={colors}
               format={(entry) =>
-                `${formatRupees(entry.value)} · ${entry.payload.orders} order${
-                  entry.payload.orders === 1 ? '' : 's'
-                }`
+                `${formatRupees(entry.value)}, ${orders(entry.payload.orders)}`
               }
             />
           )}
@@ -237,7 +210,7 @@ const RevenueChart = ({ series, colors }) => (
           dataKey="revenue"
           name="Revenue"
           stroke={colors.revenue}
-          strokeWidth={2}
+          strokeWidth={2.5}
           fill="url(#revenueFade)"
           /* >= 8px only where the pointer is; a dot on all thirty points would
              be noise on a chart whose job is the shape. */
@@ -250,54 +223,54 @@ const RevenueChart = ({ series, colors }) => (
 );
 
 /**
- * Best sellers, horizontal.
+ * Best sellers, as the food itself with a bar for how much of it went.
  *
- * Horizontal because the labels are product names -- "Double Chabi Basmati
- * Rice" does not fit under a vertical bar without being rotated, and rotated
- * axis labels are the thing everyone squints at.
+ * Orders keep a product's name but not its photo, so the photo is looked up in
+ * the catalogue. One renamed or removed since then simply has none.
  */
-const TopProducts = ({ products, colors }) => (
-  <div style={{ height: Math.max(140, products.length * 44) }}>
-    <ResponsiveContainer width="100%" height="100%">
-      <BarChart
-        data={products}
-        layout="vertical"
-        margin={{ top: 0, right: 40, bottom: 0, left: 0 }}
-        barCategoryGap={10}
-      >
-        <CartesianGrid stroke={colors.grid} strokeDasharray="3 3" horizontal={false} />
-        <XAxis type="number" hide />
-        <YAxis
-          type="category"
-          dataKey="name"
-          tick={{ fontSize: 12, fill: colors.axis }}
-          axisLine={false}
-          tickLine={false}
-          width={140}
-        />
-        <Tooltip
-          cursor={{ fill: colors.grid, fillOpacity: 0.35 }}
-          content={(props) => (
-            <ChartTooltip
-              {...props}
-              colors={colors}
-              format={(entry) =>
-                `${entry.payload.quantity} sold · ${formatRupees(entry.payload.revenue)}`
-              }
-            />
-          )}
-        />
-        {/* 4px rounded ends on the data end only; the baseline end stays square
-            so every bar starts on the same line. */}
-        <Bar dataKey="quantity" radius={[0, 4, 4, 0]} maxBarSize={18}>
-          {products.map((product) => (
-            <Cell key={product.name} fill={colors.bar} />
-          ))}
-        </Bar>
-      </BarChart>
-    </ResponsiveContainer>
-  </div>
-);
+const TopProducts = ({ products }) => {
+  const [photos, setPhotos] = useState(() => photosByName(peekCatalogue()));
+  useEffect(() => {
+    let here = true;
+    fetchCatalogue()
+      .then((catalogue) => here && setPhotos(photosByName(catalogue)))
+      .catch(() => {});
+    return () => {
+      here = false;
+    };
+  }, []);
+
+  const most = Math.max(...products.map((product) => product.quantity));
+  return (
+    <ol className="space-y-3">
+      {products.map((product, index) => (
+        <li key={product.name} className="flex items-center gap-3">
+          <ProductPhoto src={photos[product.name]} className="w-14 shrink-0 rounded-2xl" />
+          <div className="flex-1 min-w-0">
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="text-[16px] font-semibold text-ink truncate">{product.name}</p>
+              <p className="shrink-0 text-[14px] text-ink-muted tabular">
+                {product.quantity} sold, {formatRupees(product.revenue)}
+              </p>
+            </div>
+            <div className="mt-2 h-2.5 rounded-full bg-ink/[0.07] overflow-hidden">
+              <motion.div
+                initial={{ scaleX: 0 }}
+                animate={{ scaleX: 1 }}
+                transition={{ duration: 0.6, delay: index * 0.05, ease: EASE }}
+                style={{ width: `${(product.quantity / most) * 100}%`, originX: 0 }}
+                className="h-full rounded-full bg-brand-600"
+              />
+            </div>
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+};
+
+const photosByName = (catalogue) =>
+  Object.fromEntries((catalogue?.products ?? []).map((product) => [product.name, product.images?.[0]]));
 
 /**
  * Where the orders stand.
@@ -309,22 +282,22 @@ const TopProducts = ({ products, colors }) => (
 const StatusBreakdown = ({ statuses, colors }) => {
   const rows = [
     { key: 'placed', label: 'To do', color: colors.pending },
-    { key: 'completed', label: 'Completed', color: colors.done },
+    { key: 'completed', label: 'Done', color: colors.done },
     { key: 'cancelled', label: 'Cancelled', color: colors.void },
   ];
 
   const total = rows.reduce((sum, row) => sum + (statuses[row.key] ?? 0), 0);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {rows.map((row) => {
         const count = statuses[row.key] ?? 0;
         const share = total ? (count / total) * 100 : 0;
 
         return (
           <div key={row.key}>
-            <div className="flex items-baseline justify-between gap-2 mb-1">
-              <span className="inline-flex items-center gap-2 text-[13px] text-ink">
+            <div className="flex items-baseline justify-between gap-2 mb-1.5">
+              <span className="inline-flex items-center gap-2 text-[16px] text-ink">
                 <span
                   aria-hidden="true"
                   className="w-2.5 h-2.5 rounded-full shrink-0"
@@ -332,9 +305,9 @@ const StatusBreakdown = ({ statuses, colors }) => {
                 />
                 {row.label}
               </span>
-              <span className="text-[13px] font-semibold text-ink tabular">{count}</span>
+              <span className="text-[17px] font-bold text-ink tabular">{count}</span>
             </div>
-            <div className="h-1.5 rounded-full bg-surface-sunken overflow-hidden">
+            <div className="h-2.5 rounded-full bg-ink/[0.07] overflow-hidden">
               <div
                 className="h-full rounded-full"
                 style={{ width: `${share}%`, background: row.color }}
@@ -348,36 +321,32 @@ const StatusBreakdown = ({ statuses, colors }) => {
 };
 
 const DashboardSkeleton = () => (
-  <div className="space-y-4" role="status" aria-label="Loading dashboard">
+  <div className="space-y-3" role="status" aria-label="Loading">
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-      {Array.from({ length: 4 }).map((_, index) => (
-        <Skeleton key={index} className="h-[104px] rounded-card" />
-      ))}
+      <Skeleton className="h-[152px] rounded-tile" />
+      <Skeleton className="h-[152px] rounded-tile" />
+      <Skeleton className="h-[108px] lg:h-[152px] rounded-tile" />
+      <Skeleton className="h-[108px] lg:h-[152px] rounded-tile" />
     </div>
-    <Skeleton className="h-[300px] rounded-card" />
-    <div className="grid lg:grid-cols-2 gap-4">
-      <Skeleton className="h-[240px] rounded-card" />
-      <Skeleton className="h-[240px] rounded-card" />
-    </div>
+    <Skeleton className="h-[320px] rounded-tile" />
   </div>
 );
 
+const orders = (count) => `${count === 0 ? 'No' : count} order${count === 1 ? '' : 's'}`;
+
 const AdminDashboard = () => {
   const [stats, setStats] = useState(null);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const colors = useChartColors();
+  useThemeColor(MOODS.sun);
 
   const load = useCallback(async () => {
-    setLoading(true);
     setError(null);
     try {
       const data = await api.get('/orders/admin/stats?days=30');
       setStats(data.stats);
     } catch (err) {
       setError(err.message);
-    } finally {
-      setLoading(false);
     }
   }, []);
 
@@ -385,131 +354,102 @@ const AdminDashboard = () => {
     load();
   }, [load]);
 
-  if (loading) return <DashboardSkeleton />;
-
-  if (error) {
-    return (
-      <EmptyState
-        icon={<WifiOff className="w-7 h-7" />}
-        title="Could not load the dashboard"
-        message={error}
-        action={<Button onClick={load}>Try again</Button>}
-      />
-    );
-  }
-
-  const anyRevenue = stats.series.some((point) => point.revenue > 0);
+  const waiting = stats?.statuses.placed ?? 0;
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-bold text-ink">Dashboard</h1>
-        <p className="text-xs text-ink-muted mt-0.5">
-          {stats.statuses.placed > 0
-            ? `${stats.statuses.placed} order${
-                stats.statuses.placed === 1 ? '' : 's'
-              } waiting to be packed`
-            : 'Nothing waiting — all caught up'}
-        </p>
-      </div>
-
-      {/* The four headline numbers. To-do leads: it is the only one that asks
-          the client to go and do something. */}
-      <motion.div
-        variants={gridContainer}
-        initial="initial"
-        animate="animate"
-        className="grid grid-cols-2 lg:grid-cols-4 gap-3"
+    <>
+      {/* The day's takings, as big as the shop's own Hindi words. */}
+      <section
+        style={{ backgroundColor: MOODS.sun }}
+        className="pt-[calc(env(safe-area-inset-top)+0.75rem)] text-[#1d2419]"
       >
-        <StatTile
-          label="To do"
-          value={stats.statuses.placed}
-          sub={stats.statuses.placed ? 'Open orders →' : 'All handed over'}
-          icon={<Clock className="w-4 h-4" />}
-          tone={stats.statuses.placed > 0 ? 'attention' : 'default'}
-          to="/admin/orders"
-        />
-        <StatTile
-          label="Today"
-          value={formatRupees(stats.today.revenue)}
-          sub={`${stats.today.orders} order${stats.today.orders === 1 ? '' : 's'}`}
-          icon={<Receipt className="w-4 h-4" />}
-        />
-        <StatTile
-          label="Last 7 days"
-          value={formatRupees(stats.week.revenue)}
-          sub={`${stats.week.orders} order${stats.week.orders === 1 ? '' : 's'}`}
-          icon={<Receipt className="w-4 h-4" />}
-        />
-        <StatTile
-          label="Average order"
-          value={formatRupees(stats.averageOrderValue)}
-          sub={`Across ${stats.allTime.orders} order${
-            stats.allTime.orders === 1 ? '' : 's'
-          }`}
-          icon={<Package className="w-4 h-4" />}
-        />
-      </motion.div>
-
-      <Panel
-        title="Revenue"
-        hint={`Last ${stats.days} days · cancelled orders excluded`}
-      >
-        {anyRevenue ? (
-          <RevenueChart series={stats.series} colors={colors} />
-        ) : (
-          <p className="py-14 text-center text-[13px] text-ink-muted">
-            No orders in this window yet.
-          </p>
-        )}
-      </Panel>
-
-      <div className="grid lg:grid-cols-2 gap-4">
-        <Panel
-          title="Best sellers"
-          hint={`By quantity, last ${stats.days} days`}
-          action="All products"
-          actionTo="/admin/products"
-        >
-          {stats.topProducts.length > 0 ? (
-            <TopProducts products={stats.topProducts} colors={colors} />
-          ) : (
-            <p className="py-14 text-center text-[13px] text-ink-muted">
-              Nothing sold in this window yet.
+        <Body>
+          <div className="h-12 flex items-center gap-2">
+            <h1 className="flex-1 text-[25px] font-bold !text-[#1d2419] sm:hidden">Shop admin</h1>
+            <span className="contents sm:hidden">
+              <AdminActions band />
+            </span>
+          </div>
+          <div className="pt-5 pb-9 sm:pt-0 sm:pb-12 text-center">
+            <p className="text-[18px] font-semibold">Today</p>
+            <p className="mt-2 text-[clamp(64px,19vw,112px)] leading-none font-bold tabular">
+              <Rupees paise={stats?.today.revenue ?? 0} />
             </p>
-          )}
-        </Panel>
+            <p className="mt-3 text-[17px]">{stats ? orders(stats.today.orders) : '\u00a0'}</p>
+          </div>
+        </Body>
+        <div className="h-7 rounded-t-[28px] bg-surface" />
+      </section>
 
-        <div className="space-y-4">
-          <Panel title="Orders" hint="All time" action="Open" actionTo="/admin/orders">
-            <StatusBreakdown statuses={stats.statuses} colors={colors} />
-          </Panel>
-
-          <Panel title="Catalogue" action="Manage" actionTo="/admin/products">
-            <div className="flex gap-6">
-              <div>
-                <p className="text-[22px] font-bold text-ink tabular leading-none">
-                  {stats.catalogue.live}
-                </p>
-                <p className="text-[12px] text-ink-muted mt-1">On the shop</p>
-              </div>
-              <div>
-                <p className="text-[22px] font-bold text-ink-muted tabular leading-none">
-                  {stats.catalogue.hidden}
-                </p>
-                <p className="text-[12px] text-ink-muted mt-1">Hidden</p>
-              </div>
-              <div>
-                <p className="text-[22px] font-bold text-ink-muted tabular leading-none">
-                  {stats.catalogue.total}
-                </p>
-                <p className="text-[12px] text-ink-muted mt-1">Total</p>
-              </div>
+      <Body>
+        {error ? (
+          <EmptyState
+            icon={<WifiOff className="w-9 h-9 icon-big" />}
+            title="Could not load the numbers"
+            message={error}
+            action={<Button onClick={load}>Try again</Button>}
+          />
+        ) : !stats ? (
+          <DashboardSkeleton />
+        ) : (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <Door
+                to="/admin/orders"
+                value={waiting}
+                label="To pack"
+                hint={waiting ? 'Open orders' : 'All caught up'}
+                mood={MOODS.sky}
+                icon={Package}
+              />
+              <Door
+                to="/admin/products"
+                value={stats.catalogue.live}
+                label="On the shop"
+                hint={stats.catalogue.hidden ? `${stats.catalogue.hidden} hidden` : 'None hidden'}
+                mood={MOODS.mint}
+                icon={Store}
+              />
+              <Quiet
+                label="Last 7 days"
+                paise={stats.week.revenue}
+                hint={orders(stats.week.orders)}
+              />
+              <Quiet
+                label="Average order"
+                paise={stats.averageOrderValue}
+                hint={`Over ${orders(stats.allTime.orders).toLowerCase()}`}
+              />
             </div>
-          </Panel>
-        </div>
-      </div>
-    </div>
+
+            <Panel title="Sales" hint={`Last ${stats.days} days, without cancelled orders`}>
+              {stats.series.some((point) => point.revenue > 0) ? (
+                <RevenueChart series={stats.series} colors={colors} />
+              ) : (
+                <p className="py-12 text-center text-[15px] text-ink-muted">
+                  No sales in these {stats.days} days yet.
+                </p>
+              )}
+            </Panel>
+
+            <div className="grid lg:grid-cols-[3fr_2fr] gap-3 items-start">
+              <Panel title="Best sellers" hint={`Last ${stats.days} days`}>
+                {stats.topProducts.length > 0 ? (
+                  <TopProducts products={stats.topProducts} />
+                ) : (
+                  <p className="py-12 text-center text-[15px] text-ink-muted">
+                    Nothing sold in these {stats.days} days yet.
+                  </p>
+                )}
+              </Panel>
+              <Panel title="All orders" hint="Since the shop opened">
+                <StatusBreakdown statuses={stats.statuses} colors={colors} />
+              </Panel>
+            </div>
+          </div>
+        )}
+      </Body>
+    </>
   );
 };
 

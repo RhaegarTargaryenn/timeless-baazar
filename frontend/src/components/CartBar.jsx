@@ -19,14 +19,14 @@ const CartBar = () => {
   const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
   return (
-    <AnimatePresence>
+    <AnimatePresence initial={false}>
       {count > 0 && (
         <motion.div
           initial={{ y: 80, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 80, opacity: 0 }}
           transition={{ duration: 0.32, ease: EASE }}
-          className="sm:hidden fixed inset-x-3 z-30 bottom-[calc(4.5rem+env(safe-area-inset-bottom))]"
+          className="cart-bar sm:hidden fixed inset-x-3 z-30 bottom-[calc(4.5rem+env(safe-area-inset-bottom))]"
         >
           <Link
             to="/cart"

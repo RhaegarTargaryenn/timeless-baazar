@@ -19,7 +19,7 @@ const SearchField = ({ value, onChange }) => (
         type="button"
         onClick={() => onChange('')}
         aria-label="Clear search"
-        className="absolute right-0.5 top-0.5 w-11 h-11 flex items-center justify-center text-ink-muted"
+        className="press absolute right-0.5 top-0.5 w-11 h-11 flex items-center justify-center text-ink-muted"
       >
         <X className="w-4 h-4" />
       </button>

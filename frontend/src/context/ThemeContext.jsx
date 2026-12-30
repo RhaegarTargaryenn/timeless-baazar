@@ -1,4 +1,7 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { createContext, useContext, useState, useLayoutEffect, useCallback, useMemo } from 'react';
+import { flushSync } from 'react-dom';
+
+import { spreadTheme } from '../lib/themeSpread';
 
 const ThemeContext = createContext();
 
@@ -16,7 +19,8 @@ export const ThemeProvider = ({ children }) => {
     return saved === 'dark';
   });
 
-  useEffect(() => {
+  // Before paint, so the browser's snapshot of the new theme has it.
+  useLayoutEffect(() => {
     localStorage.setItem('theme', isDark ? 'dark' : 'light');
     if (isDark) {
       document.documentElement.classList.add('dark');
@@ -25,7 +29,10 @@ export const ThemeProvider = ({ children }) => {
     }
   }, [isDark]);
 
-  const toggleTheme = useCallback(() => setIsDark(d => !d), []);
+  /** `from` is the element tapped: the new theme spreads out from it. */
+  const toggleTheme = useCallback((from) => {
+    spreadTheme(from, () => flushSync(() => setIsDark((d) => !d)));
+  }, []);
 
   const value = useMemo(() => ({ isDark, toggleTheme }), [isDark, toggleTheme]);
 

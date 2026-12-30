@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Wallet, Check, Clock } from './icons';
+import { Check, Clock, Wallet } from './icons';
 import { SiPhonepe, SiPaytm, SiGooglepay } from 'react-icons/si';
 
 import { spring, tap } from '../lib/motion';
@@ -12,7 +12,7 @@ const AVAILABLE = [
     id: 'cod',
     name: 'Cash on delivery',
     hint: 'Pay the delivery person when your order arrives',
-    icon: <Wallet className="w-6 h-6" weight="duotone" />,
+    icon: <Wallet className="w-6 h-6" />,
   },
 ];
 

@@ -317,3 +317,155 @@
 .dark .text-brand-600 {
   color: #6bb383;
 }
+
+/*
+ * Changing screens. The next one slides over the last, which stays where it is;
+ * the tab bar and the cart bar hold still. `SmoothRouter.jsx` sets the heading.
+ */
+.tab-bar {
+  view-transition-name: tab-bar;
+}
+.cart-bar {
+  view-transition-name: cart-bar;
+}
+
+/* A tap during the slide still lands. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(*) {
+  animation-duration: 240ms;
+}
+::view-transition-old(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation:
+    page-fade 130ms ease-out both,
+    page-slide 260ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+::view-transition-old(tab-bar):not(:only-child),
+::view-transition-old(cart-bar):not(:only-child) {
+  display: none;
+}
+::view-transition-new(tab-bar):not(:only-child),
+::view-transition-new(cart-bar):not(:only-child) {
+  animation: none;
+}
+html {
+  --page-from: 32px;
+}
+html[data-heading='back'] {
+  --page-from: -32px;
+}
+@keyframes page-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes page-slide {
+  from {
+    transform: translateX(var(--page-from));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-new(root) {
+    animation: page-fade 130ms ease-out both;
+  }
+}
+
+/*
+ * Changing the theme: `lib/themeSpread.js` opens the new screen as a circle.
+ * The bars join in rather than hold still, and nothing fades its colour on its
+ * own inside the circle.
+ */
+.theme-spread .tab-bar,
+.theme-spread .cart-bar {
+  view-transition-name: none;
+}
+.theme-spread *,
+.theme-spread *::before,
+.theme-spread *::after {
+  transition: none !important;
+}
+.theme-spread::view-transition-group(*) {
+  animation-duration: 750ms;
+}
+/* Closed until the script opens it, or the new theme flashes for a frame. */
+.theme-spread::view-transition-new(root) {
+  animation: none;
+  clip-path: circle(0%);
+}
+.theme-spread::view-transition-new(theme-rim) {
+  transform: scale(0);
+  animation: theme-rim-out 750ms linear both;
+}
+.theme-rim {
+  view-transition-name: theme-rim;
+  position: fixed;
+  z-index: 9999;
+  width: 280px;
+  height: 280px;
+  margin: -140px 0 0 -140px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    closest-side,
+    transparent 52%,
+    rgb(255 200 61 / 0.35) 66%,
+    rgb(255 244 214 / 0.95) 75%,
+    rgb(255 200 61 / 0.45) 82%,
+    transparent 100%
+  );
+}
+@keyframes theme-rim-out {
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* React Bits pieces, in this shop's own hand. */
+.size-picker .rubber-segment__item {
+  --rs-idle: 1;
+}
+.dept-tilt {
+  --tc-shadow-color: rgb(60 40 0 / 0.4);
+  --tc-rim-color: transparent;
+  --tc-rim-light: rgb(255 255 255 / 0.35);
+}
+
+/* A big icon keeps a thin line instead of scaling it up. */
+.icon-big * {
+  stroke-width: 1.1;
+}
+
+/* Holding the delete button is the whole confirmation, so it is a full one. */
+.hold-button.admin-delete {
+  width: 100%;
+  height: 56px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* Prices are typed, never stepped through one rupee at a time. */
+.price-input::-webkit-inner-spin-button,
+.price-input::-webkit-outer-spin-button {
+  appearance: none;
+}
+.price-input {
+  appearance: textfield;
+}
+
+/* An offer, with a bite out of each end of the tear line. */
+.ticket {
+  --bite: radial-gradient(circle 9px at 112px 0, transparent 97%, #000);
+  --bite-low: radial-gradient(circle 9px at 112px 100%, transparent 97%, #000);
+  -webkit-mask: var(--bite), var(--bite-low);
+  -webkit-mask-composite: source-in;
+  mask: var(--bite) intersect, var(--bite-low);
+}

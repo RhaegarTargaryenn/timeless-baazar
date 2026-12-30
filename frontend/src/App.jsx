@@ -1,8 +1,9 @@
-import React, { lazy, Suspense, useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
+import React, { Suspense, useEffect } from 'react';
+import { Routes, Route, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider } from './context/AuthContext';
+import SmoothRouter from './components/SmoothRouter';
 import ProtectedRoute from './components/ProtectedRoute';
 import AdminRoute from './components/AdminRoute';
 import Header from './components/Header';
@@ -10,12 +11,17 @@ import PWAInstallPrompt from './components/PWAInstallPrompt';
 import BottomNav from './components/BottomNav';
 import CartBar from './components/CartBar';
 import { cx, PageSkeleton } from './components/ui';
-import { IconContext } from './components/icons';
 import { fetchCatalogue } from './lib/catalogue';
 import { warmUpApi } from './lib/api';
 import {
   Account,
   AccountAddresses,
+  AdminCoupons,
+  AdminDashboard,
+  AdminLayout,
+  AdminOrders,
+  AdminProductForm,
+  AdminProducts,
   Cart,
   Checkout,
   Home,
@@ -26,16 +32,6 @@ import {
   Signup,
 } from './lib/pages';
 import './App.css';
-
-// The admin panel ships as its own chunk: customers never download it, and it
-// lives in this app rather than a separate one so the API client, auth and
-// design tokens stay in one place.
-const AdminLayout = lazy(() => import('./pages/admin/AdminLayout'));
-const AdminDashboard = lazy(() => import('./pages/admin/AdminDashboard'));
-const AdminOrders = lazy(() => import('./pages/admin/AdminOrders'));
-const AdminProducts = lazy(() => import('./pages/admin/AdminProducts'));
-const AdminProductForm = lazy(() => import('./pages/admin/AdminProductForm'));
-const AdminCoupons = lazy(() => import('./pages/admin/AdminCoupons'));
 
 // Ask for the shop while its screen is still downloading, not after.
 if (['/', '/products'].includes(window.location.pathname)) fetchCatalogue().catch(() => {});
@@ -165,24 +161,6 @@ const StorefrontRoutes = () => (
   </StorefrontShell>
 );
 
-/**
- * The app-wide icon defaults.
- *
- * `bold` because Phosphor's `regular` is roughly a 1.5px stroke where lucide
- * was a flat 2px, so defaulting to regular would have made every screen
- * abruptly lighter than the design it was matched against. Individual icons
- * pass `weight="regular"` where they are large enough to carry it, or
- * `weight="fill"` where they are active or selected.
- *
- * `size="1em"` makes an icon inherit the font size of whatever contains it, so
- * the Tailwind `w-*` / `h-*` classes already on every call site stay in charge
- * of dimensions and nothing had to be resized during the migration.
- *
- * Defined outside the component: a fresh object on every render would
- * invalidate the context for every icon in the tree on every render.
- */
-const ICON_DEFAULTS = { weight: 'bold', size: '1em' };
-
 function App() {
   // Start Render's container booting the moment the app loads, rather than
   // when the customer first asks it for something. See warmUpApi.
@@ -190,10 +168,9 @@ function App() {
   useEffect(preloadPages, []);
 
   return (
-    <IconContext.Provider value={ICON_DEFAULTS}>
     <ThemeProvider>
       <AuthProvider>
-        <Router>
+        <SmoothRouter>
           <div className="min-h-screen bg-surface-sunken transition-colors">
             <Suspense fallback={<PageLoader />}>
               <Routes>
@@ -243,10 +220,9 @@ function App() {
               }}
             />
           </div>
-        </Router>
+        </SmoothRouter>
       </AuthProvider>
     </ThemeProvider>
-    </IconContext.Provider>
   );
 }
 

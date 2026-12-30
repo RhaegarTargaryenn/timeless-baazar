@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { createPortal } from 'react-dom';
-import { MapPin, Plus, X, Check, Home, Briefcase, Loader2 } from './icons';
+import { Plus, X, Check, Loader2, Home, Briefcase, MapPin } from './icons';
 import toast from 'react-hot-toast';
 
 import { api } from '../lib/api';
@@ -131,7 +131,7 @@ const AddressManager = ({ onSelectAddress, selectedAddressId }) => {
                   style={{ backgroundColor: LABEL_MOOD[address.label] ?? MOODS.peach }}
                   className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 text-[#1d2419]"
                 >
-                  <Icon className="w-6 h-6" weight="duotone" />
+                  <Icon className="w-6 h-6" />
                 </span>
 
                 <div className="flex-1 min-w-0">
@@ -262,7 +262,7 @@ const AddressManager = ({ onSelectAddress, selectedAddressId }) => {
                             />
                           )}
                           <span className="relative flex items-center gap-1.5">
-                            <Icon className="w-4 h-4" />
+                            <Icon className="w-[18px] h-[18px]" />
                             {label}
                           </span>
                         </button>

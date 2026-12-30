@@ -12,6 +12,8 @@
  * of `dark:` classes on every element.
  */
 export default {
+  // Phones keep a hover after a tap, so a button stays lit. Mouse only.
+  future: { hoverOnlyWhenSupported: true },
   content: ['./index.html', './src/**/*.{js,jsx,ts,tsx}'],
   darkMode: 'class',
   theme: {
