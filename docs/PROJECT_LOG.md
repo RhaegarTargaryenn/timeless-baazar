@@ -1705,3 +1705,4 @@ kept in `.claude/skills`, not in git).
 
 - **Home on a phone**: "Delhi NCR" at the top is replaced by dark mode and
   account buttons, as on the admin Home.
+- **Tab bar**: Account is gone from it, since its button is now on Home.
