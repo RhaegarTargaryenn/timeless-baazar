@@ -36,13 +36,13 @@ export const preloadPages = () => {
   const run = () => Object.values(IMPORTS).forEach((load) => load().catch(() => {}));
   // Safari has no requestIdleCallback.
   if (!window.requestIdleCallback) {
-    const timer = setTimeout(run, 2500);
+    const timer = setTimeout(run, 5000);
     return () => clearTimeout(timer);
   }
   let idle;
   const timer = setTimeout(() => {
     idle = window.requestIdleCallback(run, { timeout: 3000 });
-  }, 1500);
+  }, 4000);
   return () => {
     clearTimeout(timer);
     if (idle) window.cancelIdleCallback(idle);

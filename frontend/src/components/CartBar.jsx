@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useDeferredValue } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 
@@ -13,7 +13,8 @@ import Rupees from './Rupees';
  * Bowls added from a card fly here. Phones only; the desktop header has the cart.
  */
 const CartBar = () => {
-  const items = useCartStore((state) => state.items);
+  // A beat behind on purpose: the button you tapped answers first.
+  const items = useDeferredValue(useCartStore((state) => state.items));
   const count = items.reduce((sum, item) => sum + item.quantity, 0);
   const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
 

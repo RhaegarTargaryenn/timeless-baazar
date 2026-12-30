@@ -58,6 +58,8 @@ export default {
       /** One family for Latin and Hindi; see index.css. */
       fontFamily: {
         sans: ['Anek Devanagari', 'Anek Fallback', 'system-ui', 'sans-serif'],
+        // The giant Hindi words only; see scripts/make-hindi-fonts.py.
+        words: ["'Anek Words'", "'Anek Devanagari'", 'sans-serif'],
       },
 
       // A grocery app reads as friendly through roundness more than colour.

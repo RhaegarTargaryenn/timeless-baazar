@@ -37,16 +37,27 @@ export const peekCatalogue = () => {
 /** True when this visit has already heard from the API recently. */
 export const catalogueIsFresh = () => Date.now() - fetchedAt < FRESH_MS;
 
-export const fetchCatalogue = () => {
-  if (inFlight) return inFlight;
+/** The two answers `index.html` asked for while the app was downloading. */
+const takeEarly = () => {
+  const early = window.__early;
+  delete window.__early;
+  return early ? Promise.all(early) : Promise.reject(new Error('none'));
+};
 
-  const mine = generation;
-  const request = Promise.all([
+const ask = () =>
+  Promise.all([
     // Public, so no sign-in token: waiting for one, and the extra permission
     // check browsers make when it is attached, only slows the shop down.
     api.get('/products?limit=100', { auth: false }),
     api.get('/categories', { auth: false }),
-  ])
+  ]);
+
+export const fetchCatalogue = () => {
+  if (inFlight) return inFlight;
+
+  const mine = generation;
+  const request = takeEarly()
+    .catch(ask)
     .then(([{ products }, { categories }]) => {
       const next = { version: CACHE_VERSION, at: Date.now(), products, categories };
       // Edited while this was on its way: hand it over, but do not keep it.

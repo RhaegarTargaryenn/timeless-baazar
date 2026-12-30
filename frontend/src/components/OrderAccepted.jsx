@@ -187,7 +187,7 @@ const OrderAccepted = ({ orderNumber, onTrack, onHome }) => (
       <p
         lang="hi"
         aria-hidden="true"
-        className="mb-2 whitespace-nowrap font-extrabold text-white leading-[1.3] text-[clamp(64px,22vw,140px)]"
+        className="mb-2 whitespace-nowrap font-words font-extrabold text-white leading-[1.3] text-[clamp(64px,22vw,140px)]"
       >
         धन्यवाद
       </p>

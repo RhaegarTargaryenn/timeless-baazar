@@ -1,7 +1,6 @@
 // Import the functions you need from the SDKs you need
 import { initializeApp } from "firebase/app";
 import { getAuth, setPersistence, browserLocalPersistence } from "firebase/auth";
-import { getAnalytics } from "firebase/analytics";
 
 // Your web app's Firebase configuration
 // For Firebase JS SDK v7.20.0 and later, measurementId is optional
@@ -40,11 +39,17 @@ setPersistence(auth, browserLocalPersistence).catch((error) => {
 // Firestore is gone: products, orders, addresses and profiles all live in
 // MongoDB behind the API now. Firebase is kept for Auth only.
 
-// Initialize Analytics (optional, only works in production with HTTPS)
-let analytics = null;
+// Analytics is bigger than the shop's own code, so it waits until the page has
+// loaded and settled. It still counts every visit that lasts a few seconds.
 if (import.meta.env.PROD && typeof window !== 'undefined') {
-  analytics = getAnalytics(app);
+  const start = () =>
+    setTimeout(() => {
+      import('firebase/analytics')
+        .then(({ getAnalytics }) => getAnalytics(app))
+        .catch(() => {});
+    }, 4000);
+  if (document.readyState === 'complete') start();
+  else window.addEventListener('load', start, { once: true });
 }
 
-export { analytics };
 export default app;

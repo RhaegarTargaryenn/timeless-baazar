@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useDeferredValue } from 'react';
 import { NavLink } from 'react-router-dom';
 import { motion } from 'framer-motion';
 
@@ -22,8 +22,8 @@ const TABS = [
 ];
 
 const BottomNav = () => {
-  const count = useCartStore((state) =>
-    state.items.reduce((sum, item) => sum + item.quantity, 0)
+  const count = useDeferredValue(
+    useCartStore((state) => state.items.reduce((sum, item) => sum + item.quantity, 0))
   );
 
   return (

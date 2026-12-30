@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { animate, motion, useMotionValue, useTransform } from 'framer-motion';
 
@@ -128,18 +128,58 @@ const Chips = ({ shelves, active, onSelect }) => {
   );
 };
 
+/** One department's products. The shelf enters from the side the swipe came from. */
+const Shelf = memo(({ shelf, direction }) => {
+  const lead = leadOf(shelf.products);
+  return (
+    <motion.div
+      key={shelf.category.slug}
+      initial={direction ? { opacity: 0, transform: `translateX(${direction * 36}px)` } : false}
+      animate={{ opacity: 1, transform: 'translateX(0px)' }}
+      transition={{ duration: 0.28, ease: EASE }}
+      className={PRODUCT_GRID}
+    >
+      {lead && (
+        <ProductCard
+          product={lead}
+          wide
+          note={`Lowest price in ${describeCategory(shelf.category).short}`}
+        />
+      )}
+      {shelf.products
+        .filter((product) => product !== lead)
+        .map((product) => (
+          <ProductCard key={product._id} product={product} />
+        ))}
+    </motion.div>
+  );
+});
+Shelf.displayName = 'Shelf';
+
+const Results = memo(({ products }) => (
+  <div className={PRODUCT_GRID}>
+    {products.map((product) => (
+      <ProductCard key={product._id} product={product} />
+    ))}
+  </div>
+));
+Results.displayName = 'Results';
+
 const Home = () => {
   const { products, categories, loading, error, waking, reload } = useProducts();
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState('');
+  // Chips and stage answer at once; the products under them follow a beat later.
   const [active, setActive] = useState(0);
   const [direction, setDirection] = useState(0);
+  const shown = useDeferredValue(active);
+  const search = useDeferredValue(query);
   const sheet = useRef(null);
   const dragFrom = useRef(0);
   const position = useMotionValue(0);
 
-  const searching = query.trim() !== '';
-  const results = useMemo(() => searchProducts(products, query), [products, query]);
+  const searching = search.trim() !== '';
+  const results = useMemo(() => searchProducts(products, search), [products, search]);
 
   // A department with nothing on its shelf is left out.
   const shelves = useMemo(
@@ -219,9 +259,14 @@ const Home = () => {
     },
   };
 
-  const shelf = shelves[active];
-  const lead = shelf && leadOf(shelf.products);
-  const next = shelves[active + 1];
+  const shelf = shelves[shown];
+  const next = shelves[shown + 1];
+
+  // The picture `index.html` painted has done its job once the real one is here.
+  const ready = shelves.length > 0 || Boolean(error) || waking;
+  useEffect(() => {
+    if (ready) document.documentElement.classList.remove('first');
+  }, [ready]);
 
   return (
     <div className="min-h-screen bg-surface">
@@ -245,7 +290,7 @@ const Home = () => {
         {!searching && (
           <div className="mt-3">
             {shelves.length > 0 ? (
-              <DepartmentStage shelves={shelves} position={position} {...gesture} />
+              <DepartmentStage shelves={shelves} active={active} position={position} {...gesture} />
             ) : (
               <div className="h-[372px] sm:h-[540px]" />
             )}
@@ -259,6 +304,8 @@ const Home = () => {
             <Chips shelves={shelves} active={active} onSelect={choose} />
           </div>
         )}
+        {/* The chips' height, held for them so nothing jumps when they arrive. */}
+        {loading && <div className="h-[68px]" />}
 
         <div className="max-w-7xl mx-auto px-4 pt-2 overflow-x-clip">
           {error ? (
@@ -269,7 +316,7 @@ const Home = () => {
               action={<Button onClick={reload}>Try again</Button>}
             />
           ) : loading ? (
-            <div className="pt-5">
+            <div>
               {waking && <WakingNotice className="mb-5" />}
               <div className={PRODUCT_GRID}>
                 {Array.from({ length: 6 }).map((_, index) => (
@@ -280,15 +327,11 @@ const Home = () => {
           ) : searching ? (
             <section aria-live="polite" className="pt-5">
               {results.length > 0 ? (
-                <div className={PRODUCT_GRID}>
-                  {results.map((product) => (
-                    <ProductCard key={product._id} product={product} />
-                  ))}
-                </div>
+                <Results products={results} />
               ) : (
                 <EmptyState
                   icon={<SearchX className="w-7 h-7" />}
-                  title={`Nothing found for "${query.trim()}"`}
+                  title={`Nothing found for "${search.trim()}"`}
                   message="Try a shorter word, or call the shop and ask for it."
                 />
               )}
@@ -297,32 +340,12 @@ const Home = () => {
             shelf && (
               <>
                 <FestiveBanner />
-                {/* The shelf enters from the side the swipe came from. */}
-                <motion.div
-                  key={shelf.category.slug}
-                  initial={direction ? { opacity: 0, transform: `translateX(${direction * 36}px)` } : false}
-                  animate={{ opacity: 1, transform: 'translateX(0px)' }}
-                  transition={{ duration: 0.28, ease: EASE }}
-                  className={PRODUCT_GRID}
-                >
-                  {lead && (
-                    <ProductCard
-                      product={lead}
-                      wide
-                      note={`Lowest price in ${describeCategory(shelf.category).short}`}
-                    />
-                  )}
-                  {shelf.products
-                    .filter((product) => product !== lead)
-                    .map((product) => (
-                      <ProductCard key={product._id} product={product} />
-                    ))}
-                </motion.div>
+                <Shelf shelf={shelf} direction={direction} />
 
                 {next && (
                   <button
                     type="button"
-                    onClick={() => choose(active + 1)}
+                    onClick={() => choose(shown + 1)}
                     style={{ backgroundColor: describeCategory(next.category).mood }}
                     className="press relative mt-9 w-full h-28 pl-5 rounded-tile overflow-hidden text-left text-[#1d2419]"
                   >

@@ -108,6 +108,8 @@ export const ProductCardSkeleton = () => (
  */
 const ProductCard = memo(({ product, wide = false, note }) => {
   const [origin, setOrigin] = useState(null);
+  // The sheet is only built for a card once that card has been tapped.
+  const [opened, setOpened] = useState(false);
   const photo = useRef(null);
 
   // The API already strips variants the shop marked out of stock.
@@ -154,7 +156,10 @@ const ProductCard = memo(({ product, wide = false, note }) => {
   return (
     <>
       <article
-        onClick={() => setOrigin(photo.current?.getBoundingClientRect() ?? {})}
+        onClick={() => {
+          setOpened(true);
+          setOrigin(photo.current?.getBoundingClientRect() ?? {});
+        }}
         className={cx('group min-w-0 cursor-pointer', wide && 'col-span-2', !variant && 'opacity-50')}
       >
         <div className="relative">
@@ -186,12 +191,14 @@ const ProductCard = memo(({ product, wide = false, note }) => {
         )}
       </article>
 
-      <ProductDetailsModal
-        product={product}
-        origin={origin}
-        isOpen={origin !== null}
-        onClose={() => setOrigin(null)}
-      />
+      {opened && (
+        <ProductDetailsModal
+          product={product}
+          origin={origin}
+          isOpen={origin !== null}
+          onClose={() => setOrigin(null)}
+        />
+      )}
     </>
   );
 });

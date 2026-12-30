@@ -1,9 +1,9 @@
 /* eslint-disable no-restricted-globals */
 // Service Worker for Timeless Baazar PWA
 
-// v4: the redesign swapped Inter for Anek Devanagari. Bumping the name makes the
+// v5: the redesign swapped Inter for Anek, and Hindi is now two small files. Bumping the name makes the
 // activate handler drop v3 and the old shell with it.
-const CACHE_NAME = 'timeless-baazar-v4';
+const CACHE_NAME = 'timeless-baazar-v5';
 
 // Sirf wahi files jo build output me guaranteed hain. Hashed JS/CSS runtime par
 // fetch handler cache karta hai. cache.addAll() atomic hai -- ek 404 poori
@@ -17,7 +17,9 @@ const urlsToCache = [
   // are copied verbatim from public/. Latin Extended is left out: most
   // visitors never fetch it.
   '/fonts/anek-latin.woff2',
-  '/fonts/anek-devanagari.woff2'
+  '/fonts/anek-rupee.woff2',
+  '/fonts/anek-words.woff2',
+  '/fonts/anek-hindi.woff2'
 ];
 
 // Install event - cache resources

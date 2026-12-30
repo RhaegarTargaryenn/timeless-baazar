@@ -26,19 +26,36 @@
 
     Preloaded, not merely declared: an @font-face in the stylesheet is not
     discovered until that stylesheet has been fetched and parsed, so the font
-    request queues behind it. These two start immediately, in parallel with the
+    request queues behind it. These start immediately, in parallel with the
     CSS, which is most of what turns a visible flash of fallback text into no
     flash at all.
 
-    Latin and Devanagari only: every product shows both names, and the rupee
-    sign lives in the Devanagari file. Latin Extended stays lazy.
+    Only what the first screen needs: Latin, the giant Hindi word and the rupee
+    sign. Small Hindi names follow on their own.
 
     `crossorigin` is required even though these are same-origin: fonts are
     always fetched in CORS mode, and without it the preload is ignored and the
     file is downloaded a second time.
   -->
   <link rel="preload" href="/fonts/anek-latin.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="preload" href="/fonts/anek-devanagari.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/anek-words.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/anek-rupee.woff2" as="font" type="font/woff2" crossorigin />
+
+  <!--
+    Ask for the products now, not after the app has downloaded and started.
+    `src/lib/catalogue.js` picks the answers up. Same addresses in both places.
+  -->
+  <script>
+    if (/^\/(products)?$/.test(location.pathname)) {
+      window.__early = ['/products?limit=100', '/categories'].map(function (path) {
+        var answer = fetch('%VITE_API_URL%/api' + path).then(function (response) {
+          return response.ok ? response.json() : Promise.reject(new Error('early'));
+        });
+        answer.catch(function () {});
+        return answer;
+      });
+    }
+  </script>
 
   <!-- Manifest -->
   <link rel="manifest" href="/manifest.json" />
@@ -52,6 +69,33 @@
 
 <body>
   <noscript>You need to enable JavaScript to run this app.</noscript>
+  <!--
+    Home's first screen, painted before any script arrives. Phones only. Home
+    lays its own copy in the same place and then removes this one, so keep the
+    sizes in step with `Home.jsx` and `DepartmentStage.jsx`, and the picture with
+    the first department in `categories.js` and `CUT_VERSION`.
+  -->
+  <style>
+    #splash { display: none }
+    @media (max-width: 639px) {
+      .first #splash {
+        display: block; position: fixed; inset: 0; z-index: 60; overflow: hidden;
+        background: #ffc83d; color: #1d2419; text-align: center;
+        font-family: 'Anek Devanagari', 'Anek Fallback', sans-serif;
+      }
+    }
+    #splash b { position: absolute; left: 16px; top: calc(env(safe-area-inset-top) + 12px); font-size: 23px; line-height: 40px; letter-spacing: -0.02em }
+    #splash i { position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top) + 124px); font: 800 132px/1.25 'Anek Words', 'Anek Devanagari', sans-serif; color: #fff }
+    #splash img { position: absolute; left: 50%; margin-left: -138px; top: calc(env(safe-area-inset-top) + 186px); width: 276px; height: 276px }
+  </style>
+  <script>
+    if (location.pathname === '/' && !location.search) document.documentElement.classList.add('first');
+  </script>
+  <div id="splash" aria-hidden="true">
+    <b>Timeless Baazar</b>
+    <i lang="hi">दाल</i>
+    <img src="/Products/cut/Chana_Dal-lg.webp?v=2" alt="" width="800" height="800" fetchpriority="high" loading="lazy" />
+  </div>
   <div id="root"></div>
   <script type="module" src="/src/index.jsx"></script>
 </body>

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo, useEffect, useState } from 'react';
 import { motion, useTransform } from 'framer-motion';
 
 import { describeCategory } from '../lib/categories';
@@ -17,9 +17,14 @@ const fromPrice = (products) => {
  * One department on the stage. `d` is its signed distance from the centre, so
  * everything here is a function of where the finger is, not a timed animation.
  */
-const Slide = ({ index, position, shelf, eager }) => {
+const Slide = memo(({ index, position, shelf, close }) => {
   const { short, hero } = describeCategory(shelf.category);
   const price = fromPrice(shelf.products);
+  // Fetched when it is about to be needed, then kept.
+  const [sharp, setSharp] = useState(close);
+  useEffect(() => {
+    if (close) setSharp(true);
+  }, [close]);
 
   const d = useTransform(position, (value) => index - value);
   const bowl = useTransform(d, (v) => {
@@ -36,7 +41,7 @@ const Slide = ({ index, position, shelf, eager }) => {
         lang="hi"
         aria-hidden="true"
         style={{ transform: word, opacity: fade }}
-        className="absolute inset-x-0 top-0 text-center whitespace-nowrap font-extrabold text-white leading-[1.25] text-[132px] sm:text-[210px]"
+        className="absolute inset-x-0 top-0 text-center whitespace-nowrap font-words font-extrabold text-white leading-[1.25] text-[132px] sm:text-[210px]"
       >
         {shelf.category.nameHindi?.split(' ')[0] || short}
       </motion.p>
@@ -45,14 +50,19 @@ const Slide = ({ index, position, shelf, eager }) => {
         className="absolute left-1/2 -ml-[138px] top-[62px] w-[276px] sm:-ml-[210px] sm:top-[70px] sm:w-[420px]"
       >
         <span className="bowl-shadow" />
-        <Bowl
-          src={hero}
-          large
-          loading={eager ? 'eager' : 'lazy'}
-          // Lower case: React 18 does not know the camel-case name.
-          fetchpriority={index === 0 ? 'high' : 'auto'}
-          className="relative w-full h-auto"
-        />
+        {/* The chip's small picture stands in until the sharp one is here. */}
+        <span className="relative block aspect-square">
+          {!(sharp && index === 0) && <Bowl src={hero} className="absolute inset-0 w-full h-full" />}
+          {sharp && (
+            <Bowl
+              src={hero}
+              large
+              // Lower case: React 18 does not know the camel-case name.
+              fetchpriority={index === 0 ? 'high' : 'auto'}
+              className="absolute inset-0 w-full h-full"
+            />
+          )}
+        </span>
       </motion.div>
       <motion.div style={{ opacity: fade }} className="absolute inset-x-0 bottom-0 text-center text-[#1d2419]">
         <p className="text-[26px] leading-[30px] sm:text-[34px] sm:leading-[40px] font-bold">
@@ -65,24 +75,34 @@ const Slide = ({ index, position, shelf, eager }) => {
       </motion.div>
     </motion.div>
   );
-};
+});
+Slide.displayName = 'Slide';
 
-const DepartmentStage = ({ shelves, position, ...gesture }) => (
-  <motion.div
-    {...gesture}
-    className="relative h-[372px] sm:h-[540px] overflow-hidden cursor-grab active:cursor-grabbing select-none"
-    style={{ touchAction: 'pan-y' }}
-  >
-    {shelves.map((shelf, index) => (
-      <Slide
-        key={shelf.category._id}
-        index={index}
-        position={position}
-        shelf={shelf}
-        eager={index < 2}
-      />
-    ))}
-  </motion.div>
-);
+const DepartmentStage = ({ shelves, active, position, ...gesture }) => {
+  // The neighbours wait until the first screen is finished.
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(true), 2500);
+    return () => clearTimeout(timer);
+  }, []);
+
+  return (
+    <motion.div
+      {...gesture}
+      className="relative h-[372px] sm:h-[540px] overflow-hidden cursor-grab active:cursor-grabbing select-none"
+      style={{ touchAction: 'pan-y' }}
+    >
+      {shelves.map((shelf, index) => (
+        <Slide
+          key={shelf.category._id}
+          index={index}
+          position={position}
+          shelf={shelf}
+          close={index === active || (settled && Math.abs(index - active) === 1)}
+        />
+      ))}
+    </motion.div>
+  );
+};
 
 export default DepartmentStage;

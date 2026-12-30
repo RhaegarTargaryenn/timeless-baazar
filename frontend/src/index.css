@@ -5,9 +5,9 @@
  * drawn together, so "Arhar Dal / अरहर दाल" reads as one voice. Every product
  * card shows both names, which is why this replaced the Inter + Noto pair.
  *
- * Self-hosted: never add a Google Fonts @import or <link> back. Variable across
- * 100-800, and `unicode-range` keeps Latin Extended asleep unless it is needed.
- * The rupee sign lives in the Devanagari file, which every screen loads anyway.
+ * Self-hosted: never add a Google Fonts @import or <link> back. `unicode-range`
+ * keeps each file asleep until a letter on screen needs it. The rupee sign has
+ * its own 1 kB file, so a price never waits for the Hindi one.
  *
  * ascent/descent-override: the font reserves tall headroom for Hindi matras,
  * which pushed Latin labels visibly high inside buttons. These centre them.
@@ -31,12 +31,37 @@
   font-style: normal;
   font-weight: 100 800;
   font-display: swap;
-  src: url('/fonts/anek-devanagari.woff2') format('woff2');
+  src: url('/fonts/anek-rupee.woff2') format('woff2');
   ascent-override: 95%;
   descent-override: 35%;
   line-gap-override: 0%;
-  unicode-range: U+0900-097F, U+1CD0-1CF4, U+1CF7-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0,
-    U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B0A;
+  unicode-range: U+20B9;
+}
+
+/* Hindi is drawn in one weight, but claims them all: a face with its own weight
+   would be picked alone, and leave regular English without its letters. */
+@font-face {
+  font-family: 'Anek Devanagari';
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('/fonts/anek-hindi.woff2') format('woff2');
+  ascent-override: 95%;
+  descent-override: 35%;
+  line-gap-override: 0%;
+  unicode-range: U+0900-097F, U+200C-200D, U+25CC;
+}
+
+@font-face {
+  font-family: 'Anek Words';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('/fonts/anek-words.woff2') format('woff2');
+  ascent-override: 95%;
+  descent-override: 35%;
+  line-gap-override: 0%;
+  unicode-range: U+0900-097F;
 }
 
 @font-face {

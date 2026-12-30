@@ -22,7 +22,7 @@ const WordHero = ({ mood, word, wordClassName, action, picture, title, subtitle,
             lang="hi"
             aria-hidden="true"
             className={cx(
-              'whitespace-nowrap font-extrabold text-white leading-[1.3]',
+              'whitespace-nowrap font-words font-extrabold text-white leading-[1.3]',
               wordClassName ?? 'text-[clamp(84px,27vw,170px)]'
             )}
           >

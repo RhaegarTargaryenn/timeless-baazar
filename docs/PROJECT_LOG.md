@@ -1627,3 +1627,32 @@ Not deployed.
 - `lib/catalogue.js`: one product load shared by Home and Explore, repeated only after a minute. Admin edits call `expireCatalogue()`.
 - `lib/pages.js`: the other customer screens download quietly after the first opens.
 - Not done: a cache header on the API, and paid Render hosting.
+
+## Opening faster, part two  2026-12-30
+
+Measured in headless Chrome, median of three cold loads each, phone size, CPU
+slowed 2x, before and after on the same laptop. Lab numbers, not a real phone.
+
+| | Before | After |
+|---|---|---|
+| Slow 4G: first paint | 5.8 s | 2.2 s |
+| Slow 4G: big picture | 7.0 s | 3.3 s |
+| Slow 4G: products on screen | 5.8 s | 4.9 s |
+| Fast 4G: first paint | 2.1 s | 0.8 s |
+| Fast 4G: big picture | 2.9 s | 1.1 s |
+| Fast 4G: products on screen | 2.9 s | 2.9 s |
+
+- **Hindi font**: 252 kB became 1 kB (rupee), 17 kB (giant words) and 89 kB
+  (names). A new giant word must be added to `WORDS` in
+  `scripts/make-hindi-fonts.py` and the script run again. Changed files need a
+  new name or a new `CACHE_NAME`, because Netlify caches fonts for good.
+- **Analytics** starts four seconds after the page has loaded. Visits shorter
+  than that are not counted.
+- **First screen** is painted by `index.html` (`#splash`, phones, `/` only) and
+  removed by `Home.jsx`. If the first department changes, change it there too.
+- **Products** are requested by `index.html`, picked up in `lib/catalogue.js`.
+- **Home's code** is preloaded at low priority (`vite.config.js`). At normal
+  priority it held the big picture back by over a second.
+- **Taps**: the product sheet is built on the first tap, and the shelf and cart
+  bar follow a beat behind the button (`useDeferredValue`).
+- **Department pictures**: only the front one loads first, then its neighbours.
