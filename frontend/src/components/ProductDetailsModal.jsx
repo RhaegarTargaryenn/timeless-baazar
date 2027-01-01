@@ -149,22 +149,23 @@ const Sheet = ({ product, origin, onClose }) => {
         dragMomentum={false}
         onDrag={onDrag}
         onDragEnd={onDragEnd}
-        style={{ y }}
+        style={{ y, '--tile': tileColour(images[0]) ?? undefined }}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         // A spring, so it leaves at the speed the finger gave it.
         exit={{ y: height.current + 40, transition: { type: 'spring', duration: 0.32, bounce: 0 } }}
         transition={{ duration: 0.14 }}
-        className="relative w-full sm:max-w-[460px] max-h-[94dvh] flex flex-col bg-surface rounded-t-[32px] sm:rounded-[32px]"
+        className="relative w-full sm:max-w-[460px] max-h-[94dvh] flex flex-col overflow-hidden tile product-sheet rounded-t-[32px] sm:rounded-[32px]"
       >
         <div
           onPointerDown={(event) => drag.start(event)}
-          style={{ '--tile': tileColour(images[0]) ?? undefined, touchAction: 'none' }}
-          className="tile relative shrink-0 h-[330px] max-h-[42dvh] rounded-t-[32px] flex items-end justify-center cursor-grab active:cursor-grabbing"
+          style={{ touchAction: 'none' }}
+          className="relative shrink-0 h-[340px] max-h-[42dvh] flex items-end justify-center cursor-grab active:cursor-grabbing"
         >
+          <span className="sheet-rings" />
           <span className="absolute top-2.5 left-1/2 -ml-5 w-10 h-1 rounded-full bg-black/20 dark:bg-white/30" />
           {images[0] && (
-            <div ref={flight} className="relative h-[94%] aspect-square">
+            <div ref={flight} className="relative h-[92%] aspect-square">
               <motion.div
                 initial={false}
                 animate={{ scale: size }}
@@ -182,97 +183,100 @@ const Sheet = ({ product, origin, onClose }) => {
             onPointerDown={(event) => event.stopPropagation()}
             onClick={onClose}
             aria-label="Close"
-            className="press absolute top-3 right-3 w-11 h-11 rounded-full bg-surface-raised text-ink flex items-center justify-center"
+            className="press absolute top-3 right-3 w-11 h-11 rounded-full sheet-glass text-ink flex items-center justify-center"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="min-h-0 overflow-y-auto overscroll-contain px-5 pt-5 pb-5">
-          <h2 className="text-[28px] leading-[32px]">{product.name}</h2>
-          {product.nameHindi && (
-            <p lang="hi" className="text-[18px] text-ink-muted">
-              {product.nameHindi}
-            </p>
-          )}
+        <div className="sheet-glass relative min-h-0 flex flex-col mx-3 mb-[max(0.75rem,env(safe-area-inset-bottom))] rounded-[28px]">
+          <div className="min-h-0 overflow-y-auto overscroll-contain px-4 pt-5 pb-4 text-center">
+            <h2 className="text-[28px] leading-[32px]">{product.name}</h2>
+            {product.nameHindi && (
+              <p lang="hi" className="text-[18px] text-ink-muted">
+                {product.nameHindi}
+              </p>
+            )}
 
-          {variants.length > 0 && (
-            <RubberSegment
-              aria-label="Size"
-              className="size-picker mt-4 w-full"
-              items={variants.map((option) => ({
-                value: option._id,
-                label: (
-                  <span className="block text-center">
-                    <span className="block text-[14px] leading-[20px] text-ink-muted">
-                      {option.label}
+            {variants.length > 0 && (
+              <RubberSegment
+                aria-label="Size"
+                className="size-picker mt-4 w-full"
+                items={variants.map((option) => ({
+                  value: option._id,
+                  label: (
+                    <span className="block text-center">
+                      <span className="block text-[14px] leading-[20px] text-ink-muted">
+                        {option.label}
+                      </span>
+                      <span className="inline-flex items-baseline gap-1.5">
+                        <Price paise={option.price} className="text-[19px]" />
+                        {option.mrp != null && option.mrp > option.price && (
+                          <span className="text-[13px] text-ink-muted line-through tabular">
+                            {formatRupees(option.mrp)}
+                          </span>
+                        )}
+                      </span>
                     </span>
-                    <span className="inline-flex items-baseline gap-1.5">
-                      <Price paise={option.price} className="text-[19px]" />
-                      {option.mrp != null && option.mrp > option.price && (
-                        <span className="text-[13px] text-ink-muted line-through tabular">
-                          {formatRupees(option.mrp)}
-                        </span>
-                      )}
-                    </span>
+                  ),
+                }))}
+                value={variant._id}
+                onChange={setVariantId}
+                height={72}
+                radius={22}
+                trackColor="var(--sheet-well)"
+                thumbColor="var(--sheet-thumb)"
+                textColor="rgb(var(--ink))"
+                activeTextColor="rgb(var(--ink))"
+              ringColor="var(--sheet-pick)"
+              />
+            )}
+
+            {product.description && (
+              <p className="mt-4 text-[15px] leading-[23px] text-ink-muted">{product.description}</p>
+            )}
+          </div>
+
+          <div className="shrink-0 flex gap-2.5 px-4 pb-4">
+            {variant ? (
+              <>
+                <div className="h-[60px] flex items-center rounded-full bg-[var(--sheet-well)] text-ink">
+                  <button
+                    type="button"
+                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                    disabled={quantity <= 1}
+                    aria-label="Reduce quantity"
+                    className="press w-12 max-[359px]:w-10 h-full flex items-center justify-center disabled:opacity-35"
+                  >
+                    <Minus className="w-4 h-4" />
+                  </button>
+                  <span className="min-w-[22px] text-center text-[18px] font-semibold tabular">
+                    {quantity}
                   </span>
-                ),
-              }))}
-              value={variant._id}
-              onChange={setVariantId}
-              height={72}
-              radius={22}
-              trackColor="rgb(var(--surface-sunken))"
-              thumbColor="rgb(var(--surface-raised))"
-              textColor="rgb(var(--ink))"
-              activeTextColor="rgb(var(--ink))"
-            />
-          )}
-
-          {product.description && (
-            <p className="mt-4 text-[15px] leading-[23px] text-ink-muted">{product.description}</p>
-          )}
-        </div>
-
-        <div className="shrink-0 flex gap-2.5 px-5 pt-1 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-          {variant ? (
-            <>
-              <div className="h-[60px] flex items-center rounded-full bg-surface-sunken text-ink">
+                  <button
+                    type="button"
+                    onClick={() => setQuantity((q) => Math.min(99, q + 1))}
+                    aria-label="Increase quantity"
+                    className="press w-12 max-[359px]:w-10 h-full flex items-center justify-center"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+                </div>
                 <button
                   type="button"
-                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  disabled={quantity <= 1}
-                  aria-label="Reduce quantity"
-                  className="press w-12 h-full flex items-center justify-center disabled:opacity-35"
+                  onClick={handleAdd}
+                  className="press flex-1 h-[60px] px-5 max-[359px]:px-4 rounded-full bg-brand-600 text-white text-[18px] max-[359px]:text-[16px] whitespace-nowrap font-semibold flex items-center justify-between"
                 >
-                  <Minus className="w-4 h-4" />
+                  Add to cart
+                  <Rupees paise={variant.price * quantity} />
                 </button>
-                <span className="min-w-[22px] text-center text-[18px] font-semibold tabular">
-                  {quantity}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setQuantity((q) => Math.min(99, q + 1))}
-                  aria-label="Increase quantity"
-                  className="press w-12 h-full flex items-center justify-center"
-                >
-                  <Plus className="w-4 h-4" />
-                </button>
-              </div>
-              <button
-                type="button"
-                onClick={handleAdd}
-                className="press flex-1 h-[60px] px-5 rounded-full bg-brand-600 text-white text-[18px] font-semibold flex items-center justify-between"
-              >
-                Add to cart
-                <Rupees paise={variant.price * quantity} />
-              </button>
-            </>
-          ) : (
-            <p className="flex-1 h-[60px] flex items-center justify-center text-ink-muted">
-              Out of stock
-            </p>
-          )}
+              </>
+            ) : (
+              <p className="flex-1 h-[60px] flex items-center justify-center text-ink-muted">
+                Out of stock
+              </p>
+            )}
+          </div>
         </div>
       </motion.div>
     </div>

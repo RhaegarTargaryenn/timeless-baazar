@@ -1,6 +1,7 @@
 /**
  * RubberSegment, from React Bits (see LICENSE.md). Added `height`, for labels of
- * two lines, and a fix for StrictMode.
+ * two lines, `ringColor`, an outline that moves with the thumb, and a fix for
+ * StrictMode.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from 'framer-motion';
@@ -54,6 +55,7 @@ export default function RubberSegment({
   thumbColor = '#fafafa',
   textColor = '#fafafa',
   activeTextColor = '#18181b',
+  ringColor,
   size = 'md',
   height,
   radius = 13,
@@ -93,6 +95,8 @@ export default function RubberSegment({
   const clipPath = useTransform(
     () => `inset(0 ${Math.max(0, innerW.get() - edgeR.get())}px 0 ${Math.max(0, edgeL.get())}px round ${thumbRadius}px)`
   );
+
+  const ringW = useTransform(() => Math.max(0, edgeR.get() - edgeL.get()));
 
   const t = seconds => seconds / speed;
 
@@ -375,6 +379,13 @@ export default function RubberSegment({
           </span>
         ))}
       </motion.div>
+      {ringColor && (
+        <motion.span
+          aria-hidden="true"
+          className="rubber-segment__ring"
+          style={{ x: edgeL, width: ringW, borderRadius: thumbRadius, borderColor: ringColor }}
+        />
+      )}
     </div>
   );
 }

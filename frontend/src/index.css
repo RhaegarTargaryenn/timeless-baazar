@@ -249,6 +249,124 @@
     transform: scale(0.96);
   }
 
+  /*
+   * Home's shelf: glass cards over a field in the department's colour. Inside
+   * each card is a soft glow in the colour of its food, which fades out before it
+   * reaches the card's edge. It is painted, not a live blur, so scrolling stays
+   * smooth on a cheap phone.
+   */
+  .glass-field {
+    --field: color-mix(in srgb, var(--mood, #ffc83d) 42%, #fff);
+    background-color: var(--field);
+    transition: --mood 320ms ease;
+  }
+  .dark .glass-field {
+    --field: color-mix(in srgb, var(--mood, #ffc83d) 13%, #0f1410);
+  }
+  .glass-card {
+    --glow: var(--tile, #d9ddd4);
+  }
+  @supports (color: oklch(from red l c h)) {
+    .glass-card {
+      --glow: oklch(from var(--tile, #d9ddd4) calc(l - 0.05) calc(c * 1.9) h);
+    }
+  }
+  .dark .glass-card {
+    --sheen: 0.14;
+    --tint: color-mix(in srgb, var(--glow) 50%, var(--field));
+  }
+  .glass {
+    background:
+      linear-gradient(
+        160deg,
+        rgb(255 255 255 / var(--sheen, 0.5)),
+        rgb(255 255 255 / calc(var(--sheen, 0.5) * 0.45)) 55%,
+        rgb(255 255 255 / var(--sheen, 0.5))
+      ),
+      radial-gradient(
+        var(--rx) var(--ry) at var(--x) var(--y),
+        var(--tint, var(--glow)) 52%,
+        transparent
+      ),
+      var(--field);
+    border: 1px solid rgb(255 255 255 / 0.85);
+    box-shadow: 0 14px 28px -14px rgb(60 45 10 / 0.28);
+  }
+  .dark .glass {
+    border-color: rgb(255 255 255 / 0.18);
+    box-shadow: 0 14px 28px -14px rgb(0 0 0 / 0.6);
+  }
+
+  /* Under the pointer the bowl lifts off the card and its shadow tightens. */
+  .hover-shadow {
+    background: radial-gradient(closest-side, rgb(45 32 5 / 0.42), transparent);
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .hover-bowl,
+    .hover-shadow {
+      transition:
+        transform 420ms cubic-bezier(0.23, 1, 0.32, 1),
+        opacity 420ms cubic-bezier(0.23, 1, 0.32, 1);
+    }
+    .glass-card:hover .hover-bowl {
+      transform: translateY(-7%) scale(1.04);
+    }
+    .glass-card:hover .hover-shadow {
+      transform: scale(0.78);
+      opacity: 0.6;
+    }
+  }
+
+  /*
+   * The product sheet: the food's own colour, faint rings round the bowl, and one
+   * pane of glass with everything to decide on it. The blur is real here, since
+   * there is only ever one pane on screen.
+   */
+  .product-sheet {
+    --sheet-well: rgb(29 36 25 / 0.06);
+    /* The outline of the chosen size. */
+    --sheet-pick: rgb(var(--brand-600));
+    --sheet-thumb: #fff;
+  }
+  .dark .product-sheet {
+    --sheet-well: rgb(0 0 0 / 0.22);
+    --sheet-thumb: rgb(255 255 255 / 0.16);
+    --sheet-pick: #8fdcab;
+    /* The quiet grey of the rest of the app is too quiet on coloured glass. */
+    --ink-muted: 214 219 208;
+  }
+  .sheet-glass {
+    background: linear-gradient(160deg, rgb(255 255 255 / 0.66), rgb(255 255 255 / 0.42));
+    border: 1px solid rgb(255 255 255 / 0.85);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
+  .dark .sheet-glass {
+    background: linear-gradient(160deg, rgb(10 14 10 / 0.34), rgb(10 14 10 / 0.5));
+    border-color: rgb(255 255 255 / 0.18);
+  }
+  /* Centred on the bowl; the outer ones pass behind the glass. */
+  .sheet-rings {
+    position: absolute;
+    left: 50%;
+    top: 54%;
+    width: 640px;
+    height: 640px;
+    margin: -320px;
+    border-radius: 50%;
+    pointer-events: none;
+    background: radial-gradient(
+      closest-side,
+      rgb(255 255 255 / 0.55) 0 46%,
+      rgb(255 255 255 / 0.3) 46.4% 62%,
+      rgb(255 255 255 / 0.16) 62.4% 80%,
+      transparent 80.4%
+    );
+  }
+  .dark .sheet-rings {
+    opacity: 0.16;
+  }
+
   .bowl-lift {
     transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1);
   }
@@ -319,8 +437,15 @@
 }
 
 /*
- * Changing screens. The next one slides over the last, which stays where it is;
- * the tab bar and the cart bar hold still. `SmoothRouter.jsx` sets the heading.
+ * Changing screens; `SmoothRouter.jsx` sets the heading. The tab bar and the cart
+ * bar hold still.
+ *
+ * - Between tabs the next screen fades in over the last, which stays underneath,
+ *   so one header's colour melts into the next with no flash between them.
+ * - On a phone, a step further in slides over from the right, and a step back
+ *   slides off again. A wide screen keeps the fade: that is far to travel.
+ *
+ * Only opacity and transform move, so a cheap phone keeps up.
  */
 .tab-bar {
   view-transition-name: tab-bar;
@@ -342,37 +467,55 @@
 }
 ::view-transition-new(root) {
   mix-blend-mode: normal;
-  animation:
-    page-fade 130ms ease-out both,
-    page-slide 260ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  /* Steep, so two screens' words are never readable on top of each other. */
+  animation: page-fade 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
-::view-transition-old(tab-bar):not(:only-child),
-::view-transition-old(cart-bar):not(:only-child) {
+@media (max-width: 639px) and (prefers-reduced-motion: no-preference) {
+  html:where([data-heading='on'])::view-transition-old(root) {
+    animation: page-under 320ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  }
+  html:where([data-heading='on'])::view-transition-new(root) {
+    animation: page-over 320ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  }
+  /* Played in reverse, so the curve is turned round too: fast first, then soft. */
+  html:where([data-heading='back'])::view-transition-old(root) {
+    z-index: 1;
+    animation: page-over 280ms cubic-bezier(1, 0, 0.68, 0.28) reverse both;
+  }
+  html:where([data-heading='back'])::view-transition-new(root) {
+    animation: page-under 280ms cubic-bezier(1, 0, 0.68, 0.28) reverse both;
+  }
+}
+/* On both screens: only the new bar, live, so its pill slides. On one: it fades. */
+::view-transition-old(tab-bar),
+::view-transition-old(cart-bar) {
   display: none;
 }
-::view-transition-new(tab-bar):not(:only-child),
-::view-transition-new(cart-bar):not(:only-child) {
+::view-transition-new(tab-bar),
+::view-transition-new(cart-bar) {
   animation: none;
 }
-html {
-  --page-from: 32px;
+::view-transition-old(tab-bar):only-child,
+::view-transition-old(cart-bar):only-child {
+  display: block;
 }
-html[data-heading='back'] {
-  --page-from: -32px;
+::view-transition-new(tab-bar):only-child,
+::view-transition-new(cart-bar):only-child {
+  animation: page-fade 200ms ease-out both;
 }
 @keyframes page-fade {
   from {
     opacity: 0;
   }
 }
-@keyframes page-slide {
+@keyframes page-over {
   from {
-    transform: translateX(var(--page-from));
+    transform: translateX(100%);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-new(root) {
-    animation: page-fade 130ms ease-out both;
+@keyframes page-under {
+  to {
+    transform: translateX(-24%);
   }
 }
 
@@ -433,12 +576,6 @@ html[data-heading='back'] {
 .size-picker .rubber-segment__item {
   --rs-idle: 1;
 }
-.dept-tilt {
-  --tc-shadow-color: rgb(60 40 0 / 0.4);
-  --tc-rim-color: transparent;
-  --tc-rim-light: rgb(255 255 255 / 0.35);
-}
-
 /* A big icon keeps a thin line instead of scaling it up. */
 .icon-big * {
   stroke-width: 1.1;
@@ -468,4 +605,11 @@ html[data-heading='back'] {
   -webkit-mask: var(--bite), var(--bite-low);
   -webkit-mask-composite: source-in;
   mask: var(--bite) intersect, var(--bite-low);
+}
+
+/* Named as a colour so that it can fade from one department to the next. */
+@property --mood {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #ffc83d;
 }

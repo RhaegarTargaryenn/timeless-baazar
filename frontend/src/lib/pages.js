@@ -6,7 +6,6 @@ import { createElement, lazy, useState } from 'react';
  */
 const IMPORTS = {
   Home: () => import('../pages/Home'),
-  Products: () => import('../pages/Products'),
   Cart: () => import('../pages/Cart'),
   Checkout: () => import('../pages/Checkout'),
   OrderTracking: () => import('../pages/OrderTracking'),
@@ -48,7 +47,6 @@ const page = (name) => {
 };
 
 export const Home = page('Home');
-export const Products = page('Products');
 export const Cart = page('Cart');
 export const Checkout = page('Checkout');
 export const OrderTracking = page('OrderTracking');
@@ -65,7 +63,7 @@ export const AdminCoupons = page('AdminCoupons');
 
 const PATHS = {
   '/': 'Home',
-  '/products': 'Products',
+  '/products': 'Home',
   '/cart': 'Cart',
   '/checkout': 'Checkout',
   '/track-order': 'OrderTracking',

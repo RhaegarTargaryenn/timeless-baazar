@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import AddressManager from '../components/AddressManager';
-import PageHeader from '../components/PageHeader';
+import PageHeader, { useCanGoBack } from '../components/PageHeader';
 import { MOODS } from '../lib/moods';
 
 /**
@@ -16,6 +16,7 @@ import { MOODS } from '../lib/moods';
  */
 const AccountAddresses = () => {
   const navigate = useNavigate();
+  const canGoBack = useCanGoBack();
 
   // AddressManager is built for checkout, where picking one matters. Here the
   // selection is only what it highlights, so it lives and dies with the screen.
@@ -23,7 +24,12 @@ const AccountAddresses = () => {
 
   return (
     <div className="min-h-screen bg-surface">
-      <PageHeader title="Addresses" mood={MOODS.peach} onBack={() => navigate('/account')} />
+      <PageHeader
+        title="Addresses"
+        mood={MOODS.peach}
+        // A real step back, or Account's own back arrow would return here.
+        onBack={() => (canGoBack ? navigate(-1) : navigate('/account', { replace: true }))}
+      />
 
       <div className="max-w-3xl mx-auto px-4 pt-1 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:pb-10">
         <AddressManager onSelectAddress={setSelected} selectedAddressId={selected?._id} />

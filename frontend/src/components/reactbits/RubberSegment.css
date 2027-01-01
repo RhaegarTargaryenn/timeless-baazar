@@ -108,6 +108,15 @@
   pointer-events: none;
 }
 
+.rubber-segment__ring {
+  position: absolute;
+  top: var(--rs-inset);
+  bottom: var(--rs-inset);
+  left: var(--rs-inset);
+  border: 2px solid;
+  pointer-events: none;
+}
+
 .rubber-segment[data-equal] .rubber-segment__thumb {
   grid-auto-columns: minmax(0, 1fr);
 }

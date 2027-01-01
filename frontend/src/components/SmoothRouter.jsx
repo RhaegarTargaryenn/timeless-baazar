@@ -7,22 +7,30 @@ import { loadPage } from '../lib/pages';
 /**
  * BrowserRouter, plus the two things a phone app does between screens:
  *
- * - the next screen slides in from the side you are heading to, over the one
- *   you are leaving, while the tab bar stays still (`index.css` has the motion);
+ * - the motion says where you went: one tab to another is a quick fade, a step
+ *   further in slides over from the right, and a step back slides away again.
+ *   The tab bar stays still (`index.css` has the motion);
  * - a new screen opens at its top, and going back lands where you were.
  *
  * It uses the browser's View Transitions. Where those are missing the screen
  * simply changes. Never disables a tap while the motion plays.
  */
-const TABS = [
-  ['/', '/products', '/cart', '/track-order', '/account'],
-  ['/admin', '/admin/orders', '/admin/products', '/admin/coupons'],
-];
+const TABS = ['/', '/products', '/cart', '/track-order', '/admin', '/admin/orders', '/admin/products', '/admin/coupons'];
 
-const headingBack = (action, from, to) => {
-  const row = TABS.find((tabs) => tabs.includes(from) && tabs.includes(to));
-  if (row) return row.indexOf(to) < row.indexOf(from);
-  return action === 'POP';
+const isAdmin = (path) => path.startsWith('/admin');
+
+/** 'tab' between equals, 'on' for a step further in, 'back' for a step out. */
+const headingOf = (action, from, to) => {
+  const byAction = action === 'POP' ? 'back' : 'on';
+  // Into the admin panel, or out of it.
+  if (isAdmin(from) !== isAdmin(to)) return byAction;
+  const fromTab = TABS.includes(from);
+  const toTab = TABS.includes(to);
+  if (fromTab && toTab) return 'tab';
+  if (fromTab !== toTab) return toTab ? 'back' : 'on';
+  // Two inner screens: a back arrow is a link, so the address decides.
+  if (from.startsWith(`${to}/`)) return 'back';
+  return to.startsWith(`${from}/`) ? 'on' : byAction;
 };
 
 const SmoothRouter = ({ children }) => {
@@ -33,6 +41,7 @@ const SmoothRouter = ({ children }) => {
   useLayoutEffect(() => {
     const scrolls = new Map();
     let swiped = false;
+    let running = null;
     window.history.scrollRestoration = 'manual';
 
     // iPhone's edge swipe already animates the page; a second slide would follow it.
@@ -67,13 +76,18 @@ const SmoothRouter = ({ children }) => {
           show();
           return;
         }
-        document.documentElement.dataset.heading = headingBack(action, from.pathname, location.pathname)
-          ? 'back'
-          : 'on';
+        const { dataset } = document.documentElement;
+        dataset.heading = headingOf(action, from.pathname, location.pathname);
         const transition = document.startViewTransition(show);
+        running = transition;
         // Cut short by the next tap: expected, not an error.
         transition.ready.catch(() => {});
-        transition.finished.catch(() => {});
+        transition.finished
+          .catch(() => {})
+          .then(() => {
+            // Gone afterwards, so that changing the theme does not inherit it.
+            if (running === transition) delete dataset.heading;
+          });
       };
 
       // The old screen stays up until the next one's code is here.

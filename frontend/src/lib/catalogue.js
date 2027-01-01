@@ -3,7 +3,7 @@ import { api } from './api';
 /**
  * The shop's products and categories, held once for the whole app.
  *
- * Memory first, then localStorage, then the network. Home and Explore share the
+ * Memory first, then localStorage, then the network. Every screen shares the
  * same answer, and one request, instead of each asking the API every time they
  * open.
  */

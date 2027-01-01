@@ -232,7 +232,7 @@ const Cart = () => {
           icon={<ShoppingBag className="w-10 h-10 icon-big" />}
           title="Your cart is empty"
           message="Add some dal, rice or masala and it will show up here."
-          action={<Button to="/products">Start shopping</Button>}
+          action={<Button to="/">Start shopping</Button>}
         />
       ) : (
         <>

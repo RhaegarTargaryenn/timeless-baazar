@@ -9,13 +9,12 @@ import { useAuth } from '../context/AuthContext';
 import { IconButton, Button, cx } from './ui';
 
 /**
- * The desktop counterpart of BottomNav's five tabs. Cart is missing on purpose
+ * The desktop counterpart of BottomNav's tabs. Cart is missing on purpose
  * -- it already sits in the action row as an icon with the item badge. `auth`
  * links go nowhere but the login screen when signed out, so they stay hidden.
  */
 const DESKTOP_LINKS = [
   { to: '/', label: 'Home', end: true },
-  { to: '/products', label: 'Shop' },
   { to: '/track-order', label: 'Orders', auth: true },
   { to: '/account', label: 'Account', auth: true },
 ];
@@ -23,7 +22,7 @@ const DESKTOP_LINKS = [
 /**
  * Top bar.
  *
- * No search here: Home and Explore each have their own field, in full view.
+ * No search here: Home has its own field, in full view.
  *
  * `className` exists for the screens that paint their own header on a phone.
  * BottomNav is hidden from `sm` up, so those screens still need this bar on a

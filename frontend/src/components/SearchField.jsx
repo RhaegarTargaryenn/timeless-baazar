@@ -2,7 +2,7 @@ import React from 'react';
 
 import { Search, X } from './icons';
 
-/** The storefront's search box, shared by Home's green band and Explore. */
+/** The storefront's search box, in Home's header. */
 const SearchField = ({ value, onChange }) => (
   <div className="relative">
     <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-ink-muted pointer-events-none" />

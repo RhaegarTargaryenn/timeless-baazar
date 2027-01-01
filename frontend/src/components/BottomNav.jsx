@@ -1,7 +1,7 @@
 import React, { useDeferredValue } from 'react';
 
 import useCartStore from '../store/cartStore';
-import { Home, Compass, ShoppingCart, Package } from './icons';
+import { Home, ShoppingCart, Package } from './icons';
 import TabBar from './TabBar';
 
 /**
@@ -17,7 +17,6 @@ const BottomNav = () => {
     <TabBar
       tabs={[
         { to: '/', label: 'Home', Icon: Home, end: true },
-        { to: '/products', label: 'Explore', Icon: Compass },
         { to: '/cart', label: 'Cart', Icon: ShoppingCart, count },
         { to: '/track-order', label: 'Orders', Icon: Package },
       ]}

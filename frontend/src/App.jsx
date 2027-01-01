@@ -1,5 +1,5 @@
 import React, { Suspense, useEffect } from 'react';
-import { Routes, Route, useLocation } from 'react-router-dom';
+import { Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider } from './context/AuthContext';
@@ -28,7 +28,6 @@ import {
   Login,
   OrderTracking,
   preloadPages,
-  Products,
   Signup,
 } from './lib/pages';
 import './App.css';
@@ -58,7 +57,6 @@ const PageLoader = () => <PageSkeleton />;
  */
 const OWN_HEADER = [
   '/',
-  '/products',
   '/cart',
   '/checkout',
   '/track-order',
@@ -75,7 +73,7 @@ const OWN_HEADER = [
  * wrong on its own, and on the order-accepted screen the bar would sit right
  * on top of the "Back to home" button.
  *
- * Login and Signup are the other case. Three of the five tabs there lead
+ * Login and Signup are the other case. One of the tabs there leads
  * somewhere that immediately bounces back to the very screen you are standing
  * on, because they are behind `ProtectedRoute` -- a bar of buttons that return
  * you to where you already are is worse than no bar.
@@ -87,7 +85,7 @@ const OWN_HEADER = [
 const NO_NAV = ['/checkout', '/login', '/signup'];
 
 /** Where shopping happens, so where the running total and install nudge belong. */
-const SHELVES = ['/', '/products'];
+const SHELVES = ['/'];
 
 const StorefrontShell = ({ children }) => {
   const { pathname } = useLocation();
@@ -117,11 +115,22 @@ const StorefrontShell = ({ children }) => {
   );
 };
 
+/**
+ * The shop used to have a second screen at `/products`. Links to it, saved or
+ * shared, open the same department or the same search on Home.
+ */
+const OldShopLink = () => {
+  const params = new URLSearchParams(useLocation().search);
+  const department = params.get('category');
+  const to = department ? `/?in=${encodeURIComponent(department)}` : '/';
+  return <Navigate to={to} replace state={{ search: params.get('search') ?? '' }} />;
+};
+
 const StorefrontRoutes = () => (
   <StorefrontShell>
     <Routes>
       <Route path="/" element={<Home />} />
-      <Route path="/products" element={<Products />} />
+      <Route path="/products" element={<OldShopLink />} />
       <Route path="/cart" element={<Cart />} />
       <Route
         path="/checkout"

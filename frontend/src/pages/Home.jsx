@@ -1,12 +1,13 @@
 import React, { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { animate, motion, useMotionValue, useTransform } from 'framer-motion';
 
 import { useProducts } from '../hooks/useProducts';
 import DepartmentStage from '../components/DepartmentStage';
 import { BandButton } from '../components/PageHeader';
-import ProductCard, { PRODUCT_GRID, ProductCardSkeleton } from '../components/ProductCard';
+import ProductCard, { PRODUCT_GRID } from '../components/ProductCard';
 import { Bowl } from '../components/ProductPhoto';
+import ProductShelf, { ProductShelfSkeleton } from '../components/ProductShelf';
 import SearchField from '../components/SearchField';
 import { Moon, Phone, SearchX, Sun, User, WifiOff } from '../components/icons';
 import { Button, EmptyState, WakingNotice, cx } from '../components/ui';
@@ -50,7 +51,7 @@ const FestiveBanner = () => {
   if (!banner) return null;
 
   return (
-    <Link to="/products" className="block mb-6 rounded-tile overflow-hidden bg-surface-sunken">
+    <div className="mb-6 rounded-tile overflow-hidden bg-surface-sunken">
       <picture>
         <source
           type="image/webp"
@@ -59,7 +60,7 @@ const FestiveBanner = () => {
         />
         <img src={banner.jpg} alt={banner.alt} width={1774} height={887} className="w-full h-auto" />
       </picture>
-    </Link>
+    </div>
   );
 };
 
@@ -139,20 +140,12 @@ const Shelf = memo(({ shelf, direction }) => {
       initial={direction ? { opacity: 0, transform: `translateX(${direction * 36}px)` } : false}
       animate={{ opacity: 1, transform: 'translateX(0px)' }}
       transition={{ duration: 0.28, ease: EASE }}
-      className={PRODUCT_GRID}
     >
-      {lead && (
-        <ProductCard
-          product={lead}
-          wide
-          note={`Lowest price in ${describeCategory(shelf.category).short}`}
-        />
-      )}
-      {shelf.products
-        .filter((product) => product !== lead)
-        .map((product) => (
-          <ProductCard key={product._id} product={product} />
-        ))}
+      <ProductShelf
+        lead={lead}
+        products={shelf.products.filter((product) => product !== lead)}
+        note={lead && `Lowest price in ${describeCategory(shelf.category).short}`}
+      />
     </motion.div>
   );
 });
@@ -172,7 +165,9 @@ const Home = () => {
   const { isDark, toggleTheme } = useTheme();
   const { products, categories, loading, error, waking, reload } = useProducts();
   const [params, setParams] = useSearchParams();
-  const [query, setQuery] = useState('');
+  // An old link to a search arrives with its words; see `OldShopLink`.
+  const arrived = useLocation().state?.search ?? '';
+  const [query, setQuery] = useState(arrived);
   // Chips and stage answer at once; the products under them follow a beat later.
   const [active, setActive] = useState(0);
   const [direction, setDirection] = useState(0);
@@ -309,9 +304,16 @@ const Home = () => {
         )}
       </motion.header>
 
-      <div ref={sheet} className="relative -mt-8 rounded-t-[32px] bg-surface pb-44 sm:pb-16">
+      <div
+        ref={sheet}
+        style={{ '--mood': moods[active] }}
+        className={cx(
+          'relative -mt-8 rounded-t-[32px] pb-44 sm:pb-16',
+          searching ? 'bg-surface' : 'glass-field'
+        )}
+      >
         {shelves.length > 0 && !searching && (
-          <div className="sticky top-0 sm:top-14 z-20 rounded-t-[32px] bg-surface">
+          <div className="sticky top-0 sm:top-14 z-20 rounded-t-[32px] bg-[var(--field)]">
             <Chips shelves={shelves} active={active} onSelect={choose} />
           </div>
         )}
@@ -329,11 +331,7 @@ const Home = () => {
           ) : loading ? (
             <div>
               {waking && <WakingNotice className="mb-5" />}
-              <div className={PRODUCT_GRID}>
-                {Array.from({ length: 6 }).map((_, index) => (
-                  <ProductCardSkeleton key={index} />
-                ))}
-              </div>
+              <ProductShelfSkeleton />
             </div>
           ) : searching ? (
             <section aria-live="polite" className="pt-5">

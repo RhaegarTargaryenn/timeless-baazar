@@ -349,7 +349,7 @@ const OrderTracking = () => {
                   icon={<Receipt className="w-10 h-10 icon-big" />}
                   title="No orders yet"
                   message="Once you place an order it will show up here, and you can follow it until it arrives."
-                  action={<Button to="/products">Start shopping</Button>}
+                  action={<Button to="/">Start shopping</Button>}
                 />
               ) : (
                 <div className="space-y-3">

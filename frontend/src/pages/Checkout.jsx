@@ -197,7 +197,8 @@ const Checkout = () => {
 
   // ── Steps ────────────────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-surface">
+    // Clipped: a step entering from the side must not widen the page on a phone.
+    <div className="min-h-screen bg-surface overflow-x-clip">
       {/*
         Back walks the steps before it leaves the flow -- on step 2 it returns
         to the address, and only from step 1 does it drop out to wherever the
@@ -247,7 +248,7 @@ const Checkout = () => {
       />
 
       <div className="max-w-3xl mx-auto px-4 pt-3 pb-8">
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={step}
             initial={{ opacity: 0, x: 24 }}

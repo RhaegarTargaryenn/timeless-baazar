@@ -7,7 +7,7 @@ import ProductDetailsModal from './ProductDetailsModal';
 import ProductPhoto from './ProductPhoto';
 import { flyToCart } from '../lib/flyToCart';
 import { EASE } from '../lib/motion';
-import { cx, Skeleton } from './ui';
+import { cx } from './ui';
 
 export const PRODUCT_GRID =
   'grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-5 sm:gap-y-9 lg:grid-cols-5';
@@ -30,7 +30,7 @@ export const Price = ({ paise, className }) => {
  * A round plus that opens leftwards into − 1 + once the item is in the cart.
  * The plus never moves, so a second tap in the same spot adds another.
  */
-const AddControl = ({ product, variant, photo }) => {
+export const AddControl = ({ product, variant, photo }) => {
   const addItem = useCartStore((state) => state.addItem);
   const updateQuantity = useCartStore((state) => state.updateQuantity);
   const quantity = useCartStore(
@@ -91,14 +91,6 @@ const AddControl = ({ product, variant, photo }) => {
     </div>
   );
 };
-
-export const ProductCardSkeleton = () => (
-  <div>
-    <Skeleton className="aspect-square rounded-tile" />
-    <Skeleton className="h-5 w-2/3 mt-3 rounded-md" />
-    <Skeleton className="h-4 w-1/2 mt-2 rounded-md" />
-  </div>
-);
 
 /**
  * A product: its bowl on a tile the colour of the food.

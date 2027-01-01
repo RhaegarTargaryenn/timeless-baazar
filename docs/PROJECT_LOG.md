@@ -1706,3 +1706,26 @@ kept in `.claude/skills`, not in git).
 - **Home on a phone**: "Delhi NCR" at the top is replaced by dark mode and
   account buttons, as on the admin Home.
 - **Tab bar**: Account is gone from it, since its button is now on Home.
+
+## Home's shelf in glass  2027-01-01
+
+`components/ProductShelf.jsx` replaces the plain grid on Home: glass cards on a
+field in the department's colour, in straight rows with a short last row centred.
+The bowl lifts only under the pointer. The food's colour glows
+inside the card only. The glass is painted, without `backdrop-filter`, to keep
+scrolling smooth. Search keeps the plain grid. Posters in three shapes
+were tried first and rejected.
+
+The product sheet matches: the food's own colour, faint rings round the bowl, and
+one pane of glass with the name, size, quantity and button. Its blur is real, as
+only one pane is ever on screen.
+
+Changing screens: a quick fade between tabs, a slide for a step further in or
+back (phones only), and the bowl's flight into the product sheet. No library.
+
+## One shop screen  2027-01-01
+
+Explore (`/products`) is gone: with 42 products Home already showed every
+department, product and search. Three tabs remain: Home, Cart, Orders. Old
+`/products?category=` and `?search=` links open the same thing on Home. Worth
+bringing back at a few hundred products, or once there are filters to offer.
