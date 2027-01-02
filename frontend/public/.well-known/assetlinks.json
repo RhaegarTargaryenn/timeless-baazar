@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "in.timelessbaazar.app",
+      "sha256_cert_fingerprints": [
+        "1E:34:9A:1E:2A:43:17:F7:50:52:06:48:44:EF:5F:2F:10:1F:FC:54:E3:95:5A:83:BB:7F:C0:5F:4D:15:BA:D8"
+      ]
+    }
+  }
+]
