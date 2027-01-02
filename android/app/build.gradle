@@ -1,0 +1,42 @@
+plugins { id 'com.android.application' }
+
+// The signing key and its password live outside this public repository.
+def signing = new Properties()
+def signingFile = file("${System.getProperty('user.home')}/timeless-baazar-keys/signing.properties")
+if (signingFile.exists()) signingFile.withInputStream { signing.load(it) }
+
+android {
+    namespace = 'in.timelessbaazar.app'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'in.timelessbaazar.app'
+        minSdk = 24
+        targetSdk = 36
+        versionCode = 2
+        versionName = '1.0.1'
+    }
+
+    signingConfigs {
+        release {
+            if (signingFile.exists()) {
+                storeFile = file(signing['storeFile'])
+                storePassword = signing['storePassword']
+                keyAlias = signing['keyAlias']
+                keyPassword = signing['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            // Not shrunk: what was tested is then exactly what ships.
+            minifyEnabled = false
+            signingConfig = signingConfigs.release
+        }
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+}

@@ -1740,3 +1740,19 @@ Opening the installed app plays 1.5 s of plain CSS from `index.html` (`#intro`):
 the carrot grows, the name writes itself and flies to its place on Home. Phones
 only, once per opening, never in a browser tab, on a reload or with reduced
 motion. `/#intro` previews it in any phone-sized browser.
+
+## Android app  2027-01-02
+
+`android/` wraps the live site as an app (Trusted Web Activity), package
+`in.timelessbaazar.app`. Site changes reach it by themselves; a new APK is
+needed only for the icon, name or Android settings.
+
+- Build: in `android/`, with JDK 17 and the Android SDK,
+  `gradlew :app:assembleRelease`. Raise `versionCode` each time.
+- The signing key and its password are NOT here. They live in
+  `timeless-baazar-keys` in the owner's user folder; losing them means no updates.
+- `frontend/public/.well-known/assetlinks.json` names the key. Play Store signs
+  with its own key, so its fingerprint has to be added there too.
+- Keep `ManageDataLauncherActivity` in the manifest: without it the app closes at
+  every launch (androidbrowserhelper 2.8.0). That broke the first test build.
+- Checked on a real phone: opens, smooth opening, no address bar.

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Sized to stay inside the circle no launcher ever crops. -->
+    <group
+        android:scaleX="0.152"
+        android:scaleY="0.152"
+        android:translateX="15.088"
+        android:translateY="12.960">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M252,192C226,124 158,104 96,124C110,184 182,214 252,192Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M260,192C286,124 354,104 416,124C402,184 330,214 260,192Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M180,238C180,206 216,196 256,196C296,196 332,206 332,238C332,306 292,420 256,420C220,420 180,306 180,238Z" />
+    </group>
+</vector>
