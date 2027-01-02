@@ -288,13 +288,13 @@ const Home = () => {
               </BandButton>
             </div>
           </div>
-          <div className="sm:max-w-xl sm:mx-auto sm:pt-3">
+          <div className="intro-rise sm:max-w-xl sm:mx-auto sm:pt-3">
             <SearchField value={query} onChange={setQuery} />
           </div>
         </div>
 
         {!searching && (
-          <div className="mt-3">
+          <div className="intro-rise mt-3">
             {shelves.length > 0 ? (
               <DepartmentStage shelves={shelves} active={active} position={position} {...gesture} />
             ) : (
@@ -308,7 +308,7 @@ const Home = () => {
         ref={sheet}
         style={{ '--mood': moods[active] }}
         className={cx(
-          'relative -mt-8 rounded-t-[32px] pb-44 sm:pb-16',
+          'intro-rise relative -mt-8 rounded-t-[32px] pb-44 sm:pb-16',
           searching ? 'bg-surface' : 'glass-field'
         )}
       >

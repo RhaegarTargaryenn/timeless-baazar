@@ -4,22 +4,28 @@
   "description": "Premium quality groceries delivered with care. Fresh from farm to your doorstep.",
   "icons": [
     {
-      "src": "icon-192.png",
+      "src": "app-icon-192.png",
       "type": "image/png",
       "sizes": "192x192",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
-      "src": "icon-512.png",
+      "src": "app-icon-512.png",
       "type": "image/png",
       "sizes": "512x512",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "app-icon-maskable-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "maskable"
     }
   ],
   "start_url": "/",
   "display": "standalone",
   "theme_color": "#FFC83D",
-  "background_color": "#FFFFFF",
+  "background_color": "#FFC83D",
   "orientation": "portrait-primary",
   "categories": ["shopping", "food", "lifestyle"],
   "scope": "/",

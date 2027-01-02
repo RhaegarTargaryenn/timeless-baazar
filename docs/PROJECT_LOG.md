@@ -1729,3 +1729,14 @@ Explore (`/products`) is gone: with 42 products Home already showed every
 department, product and search. Three tabs remain: Home, Cart, Orders. Old
 `/products?category=` and `?search=` links open the same thing on Home. Worth
 bringing back at a few hundred products, or once there are filters to offer.
+
+## New icon and the app's opening  2027-01-02
+
+The icon is a carrot whose two leaves make the bar of a "T", on the shop's
+yellow: `design/logo.svg`, and `app-icon-*.png` made from it. It replaces the
+orange "TB" icon and the older carrot in the headers, so there is one logo.
+
+Opening the installed app plays 1.5 s of plain CSS from `index.html` (`#intro`):
+the carrot grows, the name writes itself and flies to its place on Home. Phones
+only, once per opening, never in a browser tab, on a reload or with reduced
+motion. `/#intro` previews it in any phone-sized browser.

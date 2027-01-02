@@ -59,9 +59,7 @@ const Header = ({ className }) => {
             than a clipped name.
           */}
           <Link to="/" className="flex items-center gap-2.5 min-w-0">
-            <span className="w-9 h-9 shrink-0 rounded-[10px] bg-brand-50 flex items-center justify-center">
-              <img src="/design/logo-carrot.svg" alt="" className="w-[21px] h-6" />
-            </span>
+            <img src="/design/logo.svg" alt="" className="w-9 h-9 shrink-0" />
             <span className="text-lg font-semibold text-ink tracking-tight truncate">
               Timeless Baazar
             </span>

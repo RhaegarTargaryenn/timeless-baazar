@@ -51,9 +51,7 @@ const AdminLayout = () => (
     <header className="hidden sm:block sticky top-0 z-40 bg-surface-raised border-b border-line">
       <div className="max-w-6xl mx-auto px-4 h-14 flex items-center gap-3">
         <Link to="/admin" className="flex items-center gap-2.5">
-          <span className="w-9 h-9 shrink-0 rounded-[10px] bg-brand-50 flex items-center justify-center">
-            <img src="/design/logo-carrot.svg" alt="" className="w-[21px] h-6" />
-          </span>
+          <img src="/design/logo.svg" alt="" className="w-9 h-9 shrink-0" />
           <span className="text-lg font-semibold text-ink tracking-tight whitespace-nowrap">
             Shop admin
           </span>
